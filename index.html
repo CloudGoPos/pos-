@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CloudGo POS</title>
+  <link rel="dns-prefetch" href="https://google.com">
+  <link rel="preconnect" href="https://google.com" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Floating Toast Notification -->
+  <div id="statusMsg" class="msg"></div>
+
+  <!-- Main Cashier POS Card -->
+  <div class="card">
+    <div class="header">
+      <div class="header-top">
+        <div>
+          <h1 class="dynamic-store-name">CloudGo POS</h1>
+          <p>CloudGo POS • Fast Sales &amp; Profit Tracker</p>
+        </div>
+        <div class="total-box">
+          <span>GRAND TOTAL</span>
+          <strong id="grandTotalDisplay">₱0.00</strong>
+        </div>
+      </div>
+
+      <div class="header-btns">
+        <button type="button" class="btn-lock-top" onclick="posApp.auth.lock()">🔒 Lock</button>
+        <button type="button" class="btn-return-top" onclick="posApp.returnMgr.open()">↩️ Return / Void</button>
+        <button type="button" class="btn-owner-top" onclick="posApp.ownerMgr.promptPin()">📊 Owner</button>
+      </div>
+    </div>
+
+    <div class="body">
+      <!-- Transaction Info -->
+      <div class="grid-3">
+        <div>
+          <label for="salesDate">Petsa ng Benta</label>
+          <input type="date" id="salesDate" required>
+        </div>
+        <div>
+          <label for="paymentType">Payment Method</label>
+          <select id="paymentType" onchange="posApp.onPaymentChange()">
+            <option value="Cash">Cash</option>
+            <option value="GCash">GCash</option>
+            <option value="Bank Transfer">Bank Transfer</option>
+            <option value="Utang">Utang (Credit)</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div>
+          <label id="remarksLabel" for="remarks">Remarks / Customer (Optional)</label>
+          <input type="text" id="remarks" placeholder="e.g. John Doe / OR #123" oninput="posApp.updateSubmitState()">
+        </div>
+      </div>
+
+      <!-- Item Entry Box -->
+      <div class="sec-head">
+        <strong style="font-size:14px; color:#0f172a;">🛒 Add Item to Cart</strong>
+      </div>
+
+      <div class="item-row">
+        <div class="item-grid">
+          <div class="search-wrap">
+            <label for="entryName">Search Item Name</label>
+            <input type="text" id="entryName" autocomplete="off" placeholder="Type item name or category..."
+              oninput="posApp.onEntryInput(false)"
+              onfocus="posApp.showSearchDropdown()"
+              onblur="posApp.onEntryBlur()">
+            <div id="searchDropdown" class="search-dropdown"></div>
+            <div id="entryInvalidHint" class="invalid-hint">⚠️ Please select a valid item from the list.</div>
+          </div>
+          <div>
+            <label for="entryQty">Qty</label>
+            <input type="number" id="entryQty" value="1" min="0.01" step="any" oninput="posApp.updateEntryPreview()">
+          </div>
+          <div>
+            <label for="entryUnit">Unit</label>
+            <input type="text" id="entryUnit" value="pcs">
+          </div>
+          <div>
+            <label for="entryPrice">Price (₱)</label>
+            <input type="number" id="entryPrice" value="0" min="0" step="any" oninput="posApp.updateEntryPreview()">
+          </div>
+        </div>
+
+        <div class="item-foot">
+          <span>Item Subtotal: <strong id="entrySubtotal" style="color:#059669;">₱0.00</strong></span>
+          <button type="button" id="addToCartBtn" class="btn-add-inline" onclick="posApp.addToCart()" disabled>+ Add to Cart</button>
+        </div>
+      </div>
+
+      <!-- Cart List -->
+      <div class="cart-box">
+        <div class="cart-head">
+          <span>Current Cart Items</span>
+          <span><span id="cartCount">0</span> item(s)</span>
+        </div>
+        <div id="cartContainer">
+          <div class="cart-empty">Cart is empty. Search and add an item above.</div>
+        </div>
+      </div>
+
+      <!-- Bottom Action Buttons -->
+      <div class="action-btns">
+        <button type="button" class="btn-reset" onclick="posApp.resetForm(true)">Clear</button>
+        <button type="button" id="receiptBtn" class="btn-receipt" onclick="posApp.receipt.openLast()" disabled>🧾 Receipt 🔒</button>
+        <button type="button" id="submitBtn" class="btn-save" onclick="posApp.submit()" disabled>✓ Checkout</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. Cashier PIN Lock Overlay -->
+  <div id="pinOverlay" class="modal-overlay" style="display:flex;">
+    <div class="pin-box">
+      <h3 style="margin:0; color:#0f172a;">🔒 <span class="dynamic-store-name">CloudGo POS</span></h3>
+      <p style="font-size:12px; color:#64748b; margin:6px 0 0;">Enter Store Cashier PIN to unlock</p>
+      <input type="password" id="pinInput" class="pin-input" maxlength="4" inputmode="numeric" placeholder="••••"
+        oninput="if(this.value.trim().length===4){ this.blur(); posApp.auth.unlock(); }"
+        onkeydown="if(event.key==='Enter') posApp.auth.unlock()">
+      <div id="pinError" style="color:#dc2626; font-size:12px; font-weight:bold; margin-bottom:10px; display:none;"></div>
+      <button type="button" id="unlockBtn" class="btn-save" style="width:100%;" onclick="posApp.auth.unlock()">Unlock POS</button>
+    </div>
+  </div>
+
+  <!-- 2. 58mm Thermal E-Receipt Modal -->
+  <div id="receiptModal" class="modal-overlay">
+    <div class="receipt-paper">
+      <h2 class="dynamic-store-name">CloudGo POS</h2>
+      <p>Official Sales Acknowledgement</p>
+      <div class="receipt-line"></div>
+      <div id="recMeta" style="font-size:11px; line-height:1.4;"></div>
+      <div class="receipt-line"></div>
+      <table class="receipt-table" id="recItems"></table>
+      <div class="receipt-line"></div>
+      <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:14px;">
+        <span>TOTAL:</span>
+        <span id="recTotal">₱0.00</span>
+      </div>
+      <div class="receipt-line"></div>
+      <p style="font-size:10px;">Thank you for your purchase!</p>
+      <div class="receipt-actions">
+        <button type="button" class="btn-print" onclick="posApp.receipt.printViaBridge()">🖨️ Print</button>
+        <button type="button" class="btn-close" onclick="posApp.receipt.close()">Close</button>
+      </div>
+    </div>
+      <!-- 3. Return / Void Search Modal -->
+  <div id="returnModal" class="modal-overlay">
+    <div class="return-box">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0; font-size:16px; color:#0f172a;">↩️ Return / Void Transaction</h3>
+        <button type="button" class="cart-del" onclick="posApp.returnMgr.close()">✕</button>
+      </div>
+      <div style="display:flex; gap:6px; margin-top:10px;">
+        <input type="text" id="returnSearchInput" placeholder="Search OR No., Customer, or Item..."
+          onkeydown="if(event.key==='Enter') posApp.returnMgr.search()">
+        <button type="button" id="returnSearchBtn" class="btn-add" onclick="posApp.returnMgr.search()">Search</button>
+      </div>
+      <div id="returnResults" class="return-list"></div>
+      <div id="returnFooter" class="return-footer" style="display:none;">
+        <label style="display:flex; align-items:center; gap:6px; margin:0; font-size:12px; cursor:pointer;">
+          <input type="checkbox" id="selectAllRet" class="ret-chk" style="margin:0;" onchange="posApp.returnMgr.toggleAll(this.checked)"> Select All
+        </label>
+        <button type="button" id="voidSelectedBtn" class="btn-void-item" onclick="posApp.returnMgr.voidSelected()" disabled>Void Selected (0)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Owner Void PIN Confirmation Modal -->
+  <div id="voidPinModal" class="modal-overlay" style="z-index:1005;">
+    <div class="pin-box">
+      <h3 style="margin:0; color:#dc2626;">⚠️ Authorize Void</h3>
+      <p id="voidItemLabel" style="font-size:12px; color:#475569; margin:6px 0 0;">Enter Owner Void PIN</p>
+      <input type="password" id="voidPinInput" class="pin-input" maxlength="4" inputmode="numeric" placeholder="••••"
+        oninput="if(this.value.trim().length===4){ this.blur(); posApp.returnMgr.confirmVoid(); }"
+        onkeydown="if(event.key==='Enter') posApp.returnMgr.confirmVoid()">
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn-close" onclick="posApp.returnMgr.closeVoidModal()">Cancel</button>
+        <button type="button" id="confirmVoidBtn" class="btn-void-item" style="flex:1; padding:10px; font-size:13px;" onclick="posApp.returnMgr.confirmVoid()">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Owner PIN Prompt Modal -->
+  <div id="ownerPinModal" class="modal-overlay" style="z-index:1005;">
+    <div class="pin-box">
+      <h3 style="margin:0; color:#0f172a;">📊 Owner Console</h3>
+      <p style="font-size:12px; color:#64748b; margin:6px 0 0;">Enter Owner PIN to access dashboard</p>
+      <input type="password" id="ownerPinInput" class="pin-input" maxlength="4" inputmode="numeric" placeholder="••••"
+        oninput="if(this.value.trim().length===4){ this.blur(); posApp.ownerMgr.verifyAndLoad(); }"
+        onkeydown="if(event.key==='Enter') posApp.ownerMgr.verifyAndLoad()">
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn-close" onclick="posApp.ownerMgr.closePin()">Cancel</button>
+        <button type="button" id="ownerUnlockBtn" class="btn-save" style="flex:1; padding:10px; font-size:13px;" onclick="posApp.ownerMgr.verifyAndLoad()">Unlock</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Full Owner Executive Dashboard Web GUI -->
+  <div id="ownerOverlay" class="owner-overlay">
+    <div class="owner-shell">
+      <div id="ownerSbBackdrop" class="sb-backdrop" onclick="posApp.ownerMgr.toggleSidebar(false)"></div>
+
+      <aside id="ownerSidebar" class="owner-sidebar">
+        <nav class="sb-nav">
+          <button type="button" class="o-tab active" onclick="posApp.ownerMgr.switchTab('overview', this)">
+            <span class="o-tab-left"><span>🏠</span> Dashboard</span>
+          </button>
+
+          <button type="button" class="o-tab" onclick="posApp.ownerMgr.switchTab('recent', this)">
+            <span class="o-tab-left"><span>🧾</span> Recent Sales</span>
+          </button>
+
+          <button type="button" class="o-tab" onclick="posApp.ownerMgr.switchTab('utang', this)">
+            <span class="o-tab-left"><span>📒</span> Utang Tracker</span>
+            <span id="utangBadge" class="sb-badge">0</span>
+          </button>
+        </nav>
+
+        <div class="sb-footer">
+          <button type="button" class="o-tab sb-guide-btn" onclick="posApp.ownerMgr.switchTab('guide', this)">
+            <span class="o-tab-left"><span>📖</span> User Guide</span>
+          </button>
+        </div>
+      </aside>
+
+      <div class="owner-main">
+        <div class="owner-head">
+          <div class="owner-head-top">
+            <h2 class="dynamic-store-name" style="margin:0; font-size:17px; color:#fbbf24; line-height:1.2;">CloudGo POS</h2>
+            <span style="font-size:11px; color:#94a3b8;">Owner Console</span>
+          </div>
+          <div class="owner-head-bar">
+            <button type="button" class="btn-menu-toggle" onclick="posApp.ownerMgr.toggleSidebar()">☰</button>
+            <span id="ownerActiveTitle" class="owner-active-title">🏠 Dashboard Overview</span>
+            <div class="owner-head-actions">
+              <button type="button" class="btn-lock-top" onclick="posApp.ownerMgr.refresh()">🔄 Refresh</button>
+              <button type="button" class="btn-return-top" onclick="posApp.ownerMgr.close()">✕ POS</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="owner-content">
+          <div id="ownerTabOverview"></div>
+          <div id="ownerTabRecent" style="display:none;"></div>
+          <div id="ownerTabUtang" style="display:none;"></div>
+          <div id="ownerTabGuide" style="display:none; height:calc(100vh - 110px);">
+            <iframe id="userGuideFrame" style="width:100%; height:100%; border:1px solid #cbd5e1; border-radius:8px; background:#fff;" allow="autoplay"></iframe>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. Mark Utang Paid Confirmation Modal -->
+  <div id="markPaidModal" class="modal-overlay" style="z-index:1015;">
+    <div class="pin-box">
+      <h3 style="margin:0; color:#059669;">✓ Confirm Payment</h3>
+      <p id="markPaidLabel" style="font-size:13px; color:#334155; margin:10px 0 16px;">Mark this utang as PAID?</p>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn-close" onclick="posApp.ownerMgr.closeMarkPaidModal()">Cancel</button>
+        <button type="button" id="confirmMarkPaidBtn" class="btn-save" style="flex:1; padding:10px; font-size:13px;" onclick="posApp.ownerMgr.confirmMarkPaid()">Yes, Mark Paid</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. 58mm Utang Clearance Receipt Modal -->
+  <div id="utangSummaryModal" class="modal-overlay" style="z-index:1020;">
+    <div class="receipt-paper">
+      <h2 class="dynamic-store-name">CloudGo POS</h2>
+      <p>Utang Clearance Receipt</p>
+      <div class="receipt-line"></div>
+      <div id="utangSumMeta" style="font-size:11px; line-height:1.4;"></div>
+      <div class="receipt-line"></div>
+      <div id="utangSumItems" style="font-size:11px; max-height:220px; overflow-y:auto;"></div>
+      <div class="receipt-line"></div>
+      <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:14px;">
+        <span>TOTAL CLEARED:</span>
+        <span id="utangSumTotal">₱0.00</span>
+      </div>
+      <div class="receipt-line"></div>
+      <p style="font-size:10px;">Account Settled in Full. Thank you!</p>
+      <div class="receipt-actions">
+        <button type="button" class="btn-close" onclick="document.getElementById('utangSummaryModal').style.display='none'">Close</button>
+        <button type="button" class="btn-print" onclick="posApp.ownerMgr.printClearance()">🖨️ Print</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modular Frontend Scripts -->
+  <script src="js_core.js"></script>
+  <script src="js_owner.js"></script>
+  <script src="js_pos.js"></script>
+
+  <!-- Instant App Shell Service Worker -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>
+
+  </div>
