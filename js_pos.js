@@ -44,7 +44,6 @@ class PosApp {
       const boot = await callApi('getStoreBootInfo', { clientId: this.clientId });
       window.APP_CONFIG = boot;
 
-      // I-apply ang Store Name sa lahat ng headers at receipts
       document.title = boot.storeName || "CloudGo POS";
       document.querySelectorAll('.dynamic-store-name').forEach(el => {
         el.innerText = boot.storeName || "CloudGo POS";
@@ -129,7 +128,6 @@ class PosApp {
                       !missingCustomer;
     this.elSubmitBtn.disabled = !canSubmit;
   }
-
   showSearchDropdown() {
     if (!this.auth.activePin || this.catalogList.length === 0) return;
     const raw = this.elName.value.trim().toLowerCase();
@@ -293,35 +291,39 @@ class PosApp {
     const payload = {
       clientId: this.clientId,
       pin: this.auth.activePin,
-receiptNo: this.receipt.generateOrNumber(),
-date: this.elDate.value,
-paymentType: this.elPayment.value,
-remarks: this.elRemarks.value.trim(),
-items: [...this.cart],
-grandTotal: grandTotal
-};
-this.receipt.recordAndShow(payload);
-this.resetForm(false);
-try {
-const res = await callApi('saveSales', payload);
-this.showStatus(res, "#d1fae5", "#065f46");
-} catch (err) {
-if (err.message && err.message.toLowerCase().includes("unauthorized")) {
-this.showStatus(err.message, "#fee2e2", "#b91c1c");
-setTimeout(() => this.auth.lock(), 2000);
-} else {
-this.showStatus("CHECKOUT FAILED: " + err.message, "#fee2e2", "#b91c1c");
+      receiptNo: this.receipt.generateOrNumber(),
+      date: this.elDate.value,
+      paymentType: this.elPayment.value,
+      remarks: this.elRemarks.value.trim(),
+      items: [...this.cart],
+      grandTotal: grandTotal
+    };
+
+    this.receipt.recordAndShow(payload);
+    this.resetForm(false);
+
+    try {
+      const res = await callApi('saveSales', payload);
+      this.showStatus(res, "#d1fae5", "#065f46");
+    } catch (err) {
+      if (err.message && err.message.toLowerCase().includes("unauthorized")) {
+        this.showStatus(err.message, "#fee2e2", "#b91c1c");
+        setTimeout(() => this.auth.lock(), 2000);
+      } else {
+        this.showStatus("CHECKOUT FAILED: " + err.message, "#fee2e2", "#b91c1c");
+      }
+    }
+  }
+
+  showStatus(text, bg, color) {
+    if (this.statusTimer) clearTimeout(this.statusTimer);
+    this.elStatus.style.display = "block";
+    this.elStatus.style.background = bg;
+    this.elStatus.style.color = color;
+    this.elStatus.innerText = text;
+    this.statusTimer = setTimeout(() => { this.elStatus.style.display = "none"; }, 5000);
+  }
 }
-}
-}
-showStatus(text, bg, color) {
-if (this.statusTimer) clearTimeout(this.statusTimer);
-this.elStatus.style.display = "block";
-this.elStatus.style.background = bg;
-this.elStatus.style.color = color;
-this.elStatus.innerText = text;
-this.statusTimer = setTimeout(() => { this.elStatus.style.display = "none"; }, 5000);
-}
-}
+
 const posApp = new PosApp();
 window.onload = () => posApp.start();
