@@ -1,0 +1,313 @@
+const GAS_API_URL = "https://google.com";
+
+async function callApi(action, payload = {}) {
+  const res = await fetch(GAS_API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ action, payload })
+  });
+  const json = await res.json();
+  if (!json.ok) {
+    throw new Error(json.error || "Server error occurred.");
+  }
+  return json.data;
+}
+
+function formatPeso(n) {
+  return '₱' + Number(n || 0).toLocaleString('en-PH', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+}
+
+class PinAuth {
+  constructor(clientId, onUnlockSuccess) {
+    this.clientId = clientId;
+    this.isValidClient = false;
+    this.activePin = "";
+    this.onUnlockSuccess = onUnlockSuccess;
+
+    this.overlay = document.getElementById('pinOverlay');
+    this.input = document.getElementById('pinInput');
+    this.btn = document.getElementById('unlockBtn');
+    this.errBox = document.getElementById('pinError');
+  }
+
+  setStoreValidity(isValid) {
+    this.isValidClient = isValid;
+    if (!isValid || !this.clientId) {
+      this.showError("⚠️ Invalid Store URL. Please use the link with ?id=...");
+      this.btn.disabled = true;
+      return;
+    }
+    this.btn.disabled = false;
+    const savedPin = sessionStorage.getItem('pos_pin_' + this.clientId);
+    if (savedPin) {
+      this.input.value = savedPin;
+      this.unlock();
+    }
+  }
+
+  async unlock() {
+    const pinVal = this.input.value.trim();
+    if (!pinVal) {
+      this.showError("Please enter your Store PIN.");
+      return;
+    }
+
+    this.btn.disabled = true;
+    this.btn.innerText = "Verifying...";
+    this.errBox.style.display = "none";
+
+    try {
+      const res = await callApi('verifyPinAndGetConfig', { clientId: this.clientId, pin: pinVal });
+      this.btn.disabled = false;
+      this.btn.innerText = "Unlock POS";
+
+      if (res && res.valid) {
+        this.activePin = pinVal;
+        sessionStorage.setItem('pos_pin_' + this.clientId, pinVal);
+        this.overlay.style.display = 'none';
+        this.onUnlockSuccess(res.items || []);
+      } else {
+        sessionStorage.removeItem('pos_pin_' + this.clientId);
+        this.showError(res ? res.message : "Incorrect PIN.");
+      }
+    } catch (err) {
+      this.btn.disabled = false;
+      this.btn.innerText = "Unlock POS";
+      this.showError("Error: " + err.message);
+    }
+  }
+
+  lock() {
+    this.activePin = "";
+    sessionStorage.removeItem('pos_pin_' + this.clientId);
+    this.input.value = "";
+    this.overlay.style.display = 'flex';
+  }
+
+  showError(msg) {
+    this.errBox.innerText = msg;
+    this.errBox.style.display = "block";
+  }
+}
+
+class DirectBluetoothPrinter {
+  constructor() {
+    this.savedDevice = null;
+    this.characteristic = null;
+    this.isPrinting = false;
+    this.services = [
+      '000018f0-0000-1000-8000-00805f9b34fb',
+      '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+      'e7810a71-73ae-499d-8c15-faa9aef0c3f2'
+    ];
+  }
+
+  async connectGatt(device) {
+    const server = await device.gatt.connect();
+    const services = await server.getPrimaryServices();
+    this.characteristic = null;
+
+    for (const service of services) {
+      const chars = await service.getCharacteristics();
+      for (const char of chars) {
+        if (char.properties.write || char.properties.writeWithoutResponse) {
+          this.characteristic = char;
+          break;
+        }
+      }
+      if (this.characteristic) break;
+    }
+
+    if (!this.characteristic) {
+      throw new Error("Printer does not support BLE write.");
+    }
+  }
+
+  async print(data) {
+    if (this.isPrinting) return;
+    if (!navigator.bluetooth) {
+      posApp.showStatus("❌ Web Bluetooth not supported on this browser. Use Chrome.", "#fee2e2", "#b91c1c");
+      return;
+    }
+
+    this.isPrinting = true;
+    try {
+      // 1-Time Pairing: Magtatanong lang kung wala pang naka-pair na printer
+      if (!this.savedDevice) {
+        posApp.showStatus("🔵 Select your GOOJPRT printer...", "#dbeafe", "#1d4ed8");
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: this.services
+        });
+        this.savedDevice = device;
+        this.savedDevice.addEventListener('gattserverdisconnected', () => {
+          this.characteristic = null;
+        });
+      }
+
+      // Auto-Reconnect kung natulog ang Bluetooth sa background
+      if (!this.savedDevice.gatt.connected || !this.characteristic) {
+        posApp.showStatus("🔄 Connecting to printer...", "#dbeafe", "#1d4ed8");
+        await this.connectGatt(this.savedDevice);
+      }
+
+      posApp.showStatus("🖨️ Printing receipt...", "#dbeafe", "#1d4ed8");
+
+      const encoder = new TextEncoder();
+      const ESC = '\x1B';
+      const INIT = ESC + '@';
+      const ALIGN_CENTER = ESC + 'a\x01';
+      const ALIGN_LEFT = ESC + 'a\x00';
+      const BOLD_ON = ESC + 'E\x01';
+      const BOLD_OFF = ESC + 'E\x00';
+      const LINE = '--------------------------------\n';
+
+      const storeName = String((window.APP_CONFIG && window.APP_CONFIG.storeName) || "CLOUDGO POS").toUpperCase();
+      const orNo = data.receiptNo || data.orNo || "N/A";
+      const dateStr = data.date || "";
+      const payType = data.paymentType || "Cash";
+      const customer = data.remarks || data.customer || "Walk-in";
+      const grandTotal = Number(data.grandTotal ?? data.total ?? 0);
+      const isClearance = orNo === "UTANG-CLEARANCE";
+
+      let escpos = INIT;
+      escpos += ALIGN_CENTER + BOLD_ON + storeName + '\n' + BOLD_OFF;
+      escpos += (isClearance ? "Utang Clearance Receipt\n" : "Official Sales Acknowledgement\n");
+      escpos += LINE;
+
+      escpos += ALIGN_LEFT;
+      if (!isClearance) escpos += `OR No: ${orNo}\n`;
+      escpos += `Date: ${dateStr}\n`;
+      escpos += `Payment: ${payType}\n`;
+      escpos += `Customer: ${customer}\n`;
+      escpos += LINE;
+
+      (data.items || []).forEach(item => {
+        const qty = Number(item.qty || 0);
+        const price = Number(item.price || 0);
+        const unit = item.unit || 'pcs';
+        const lineTotal = Number(item.subtotal ?? (qty * price)).toFixed(2);
+
+        escpos += `${item.name || 'Item'}\n`;
+        const qtyText = isClearance ? `  Settled OR` : `  ${qty} ${unit} x ${price.toFixed(2)}`;
+        const spaceCount = Math.max(1, 32 - qtyText.length - lineTotal.length);
+        escpos += qtyText + ' '.repeat(spaceCount) + lineTotal + '\n';
+      });
+
+      escpos += LINE;
+      const totalLabel = isClearance ? "TOTAL CLEARED:" : "TOTAL:";
+      escpos += BOLD_ON + this.formatRow(totalLabel, "PHP " + grandTotal.toFixed(2)) + BOLD_OFF;
+      escpos += LINE;
+
+      escpos += ALIGN_LEFT;
+      escpos += "\nReceived by / Signature:\n\n";
+      escpos += "________________________________\n";
+      escpos += ALIGN_CENTER + `${customer}\n`;
+      escpos += LINE;
+
+      escpos += ALIGN_CENTER + (isClearance ? "Account Settled in Full.\n" : "Thank you for your purchase!\n");
+      escpos += "Powered by CloudGo POS\n\n\n\n";
+
+      const bytes = encoder.encode(escpos);
+      for (let i = 0; i < bytes.length; i += 20) {
+        const chunk = bytes.slice(i, i + 20);
+        if (this.characteristic.properties.writeWithoutResponse) {
+          await this.characteristic.writeValueWithoutResponse(chunk);
+        } else {
+          await this.characteristic.writeValue(chunk);
+        }
+        await new Promise(r => setTimeout(r, 20));
+      }
+
+      posApp.showStatus("✅ Receipt printed!", "#d1fae5", "#065f46");
+    } catch (err) {
+      this.savedDevice = null;
+      this.characteristic = null;
+      posApp.showStatus("Print failed: " + err.message, "#fee2e2", "#b91c1c");
+    } finally {
+      this.isPrinting = false;
+    }
+  }
+
+  formatRow(label, value) {
+    const spaceCount = Math.max(1, 32 - label.length - value.length);
+    return label + ' '.repeat(spaceCount) + value + '\n';
+  }
+}
+
+class ReceiptManager {
+  constructor() {
+    this.isEnabled = false;
+    this.lastPayload = null;
+    this.btn = document.getElementById('receiptBtn');
+    this.modal = document.getElementById('receiptModal');
+    this.btPrinter = new DirectBluetoothPrinter();
+  }
+
+  setEnabled(flag) {
+    this.isEnabled = Boolean(flag);
+    if (this.isEnabled && this.btn) this.btn.innerText = "🧾 Receipt";
+  }
+
+  generateOrNumber() {
+    let termId = localStorage.getItem('cg_term_id');
+    if (!termId) {
+      termId = Math.random().toString(36).substring(2, 5).toUpperCase();
+      localStorage.setItem('cg_term_id', termId);
+    }
+    const now = new Date();
+    const pad = (n) => (n < 10 ? '0' + n : n);
+    return 'OR-' + termId + '-' +
+      String(now.getFullYear()).slice(-2) +
+      pad(now.getMonth() + 1) +
+      pad(now.getDate()) + '-' +
+      pad(now.getHours()) +
+      pad(now.getMinutes()) +
+      pad(now.getSeconds());
+  }
+
+  recordAndShow(payload) {
+    this.lastPayload = payload;
+    if (this.isEnabled) {
+      this.btn.disabled = false;
+      this.open(payload);
+    }
+  }
+
+  openLast() {
+    if (!this.isEnabled) {
+      posApp.showStatus("🔒 E-Receipt Preview & Print is a Premium Add-on feature.", "#fef3c7", "#92400e");
+      return;
+    }
+    if (this.lastPayload) this.open(this.lastPayload);
+  }
+
+  open(data) {
+    document.getElementById('recMeta').innerHTML =
+      '<strong>OR No: ' + (data.receiptNo || 'N/A') + '</strong><br>' +
+      'Date: ' + data.date + '<br>' +
+      'Payment: ' + data.paymentType + '<br>' +
+      'Customer: ' + (data.remarks || 'Walk-in');
+
+    let html = '';
+    data.items.forEach(it => {
+      const sub = formatPeso(it.qty * it.price);
+      html += `<tr><td>${it.name}<br><small>${it.qty} ${it.unit} x ${formatPeso(it.price)}</small></td>` +
+              `<td style="text-align:right;">${sub}</td></tr>`;
+    });
+
+    document.getElementById('recItems').innerHTML = html;
+    document.getElementById('recTotal').innerText = formatPeso(data.grandTotal);
+    this.modal.style.display = 'flex';
+}
+close() {
+this.modal.style.display = 'none';
+}
+printViaBridge(customPayload = null) {
+const data = customPayload || this.lastPayload;
+if (data) this.btPrinter.print(data);
+}
+}
