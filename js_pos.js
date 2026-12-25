@@ -3,7 +3,7 @@ class PosApp {
     const params = new URLSearchParams(window.location.search);
     this.clientId = (params.get('id') || '').trim();
     this.masterMap = {};
-    this.catalogList = [];
+    this.catalogList = items || [];
     this.cart = [];
     this.statusTimer = null;
 
