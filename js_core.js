@@ -1,4 +1,4 @@
-const GAS_API_URL = "https://google.com";
+const GAS_API_URL = "https://script.google.com/macros/s/AKfycbyZa7hALLcr7fBCna04uJvRMSVH2h2eG7dWLYL0XXDYz7h-mHlWIcx3yK11FWADLH0/exec";
 
 async function callApi(action, payload = {}) {
   const res = await fetch(GAS_API_URL, {
