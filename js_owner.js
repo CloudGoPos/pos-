@@ -151,6 +151,7 @@ class OwnerDashboardManager {
     this.activeOwnerPin = "";
     this.customers = [];
     this.paidCustomers = [];
+    this.activeUtangSubTab = 'unpaid';
     this.pendingCustomer = null;
     this.lastClearancePayload = null;
     this.pinModal = document.getElementById('ownerPinModal');
@@ -278,6 +279,27 @@ class OwnerDashboardManager {
 
     this.toggleSidebar(false);
   }
+
+    switchUtangSubTab(sub) {
+    this.activeUtangSubTab = sub;
+    const isUnpaid = sub === 'unpaid';
+    const btnUnpaid = document.getElementById('btnUtangSubUnpaid');
+    const btnPaid = document.getElementById('btnUtangSubPaid');
+    const paneUnpaid = document.getElementById('utangPaneUnpaid');
+    const panePaid = document.getElementById('utangPanePaid');
+
+    if (btnUnpaid) {
+      btnUnpaid.style.background = isUnpaid ? '#dc2626' : '#e2e8f0';
+      btnUnpaid.style.color = isUnpaid ? '#fff' : '#334155';
+    }
+    if (btnPaid) {
+      btnPaid.style.background = !isUnpaid ? '#059669' : '#e2e8f0';
+      btnPaid.style.color = !isUnpaid ? '#fff' : '#334155';
+    }
+    if (paneUnpaid) paneUnpaid.style.display = isUnpaid ? 'block' : 'none';
+    if (panePaid) panePaid.style.display = !isUnpaid ? 'block' : 'none';
+  }
+
     render(d) {
     this.customers = d.consolidatedCustomers || [];
     this.paidCustomers = d.paidCustomers || [];
@@ -366,12 +388,36 @@ class OwnerDashboardManager {
         </span>
       </div>
     `;
-
     if (!d.hasUtangTab) {
-      document.getElementById('ownerTabUtang').innerHTML = allTimeUtangBanner + '<p style="font-size:12px; color:#64748b; text-align:center; padding:20px;">Utang Tracker is not activated for this store.</p>';
+      document.getElementById('ownerTabUtang').innerHTML = '<p style="font-size:12px; color:#64748b; text-align:center; padding:20px;">Utang Tracker is not activated for this store.</p>';
     } else {
+      const subTabsHtml = `
+        <div style="display:flex; gap:8px; margin-bottom:12px;">
+          <button type="button" id="btnUtangSubUnpaid" onclick="posApp.ownerMgr.switchUtangSubTab('unpaid')"
+            style="flex:1; padding:9px 10px; border:none; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; background:#dc2626; color:#fff;">
+            ⏳ Active Utang (${this.customers.length})
+          </button>
+          <button type="button" id="btnUtangSubPaid" onclick="posApp.ownerMgr.switchUtangSubTab('paid')"
+            style="flex:1; padding:9px 10px; border:none; border-radius:8px; font-size:12px; font-weight:bold; cursor:pointer; background:#e2e8f0; color:#334155;">
+            ✅ Settled History (${this.paidCustomers.length})
+          </button>
+        </div>
+      `;
+
+      const activeBannerHtml = `
+        <div class="kpi-card" style="border-top-color:#dc2626; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <span>Unpaid Utang (All-Time)</span>
+            <strong style="font-size:20px; color:#dc2626;">${formatPeso(d.totalUnpaidAllTime)}</strong>
+          </div>
+          <span style="background:#fee2e2; color:#b91c1c; padding:4px 10px; border-radius:99px; font-size:11px; font-weight:bold;">
+            ${this.customers.length} Customer(s)
+          </span>
+        </div>
+      `;
+
       const unpaidSectionHtml = this.customers.length === 0
-        ? '<p style="font-size:12px; color:#059669; text-align:center; padding:16px; background:#fff; border-radius:8px; border:1px solid #e2e8f0; margin-bottom:16px;">🎉 No unpaid credit balances!</p>'
+        ? '<p style="font-size:12px; color:#059669; text-align:center; padding:18px; background:#fff; border-radius:8px; border:1px solid #e2e8f0;">🎉 No unpaid credit balances!</p>'
         : this.customers.map((c, idx) => {
             const orHtml = c.orList.map((g, orIdx) => `
               <div style="margin-top:6px; padding-top:6px; ${orIdx > 0 ? 'border-top:1px dashed #cbd5e1;' : ''}">
@@ -403,29 +449,48 @@ class OwnerDashboardManager {
           }).join('');
 
       const paidTotalSum = this.paidCustomers.reduce((s, p) => s + Number(p.totalCleared || 0), 0);
-      const paidHistoryHtml = `
-        <div style="display:flex; justify-content:space-between; align-items:center; margin:18px 0 8px;">
-          <span style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase;">✅ Settled / Paid Utang History</span>
-          <span style="background:#d1fae5; color:#065f46; padding:3px 9px; border-radius:99px; font-size:11px; font-weight:bold;">Total Paid: ${formatPeso(paidTotalSum)}</span>
+      const paidBannerHtml = `
+        <div class="kpi-card" style="border-top-color:#059669; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <span>Total Settled Utang</span>
+            <strong style="font-size:20px; color:#059669;">${formatPeso(paidTotalSum)}</strong>
+          </div>
+          <span style="background:#d1fae5; color:#065f46; padding:4px 10px; border-radius:99px; font-size:11px; font-weight:bold;">
+            ${this.paidCustomers.length} Record(s)
+          </span>
         </div>
-        ${this.paidCustomers.length === 0
-          ? '<p style="font-size:12px; color:#94a3b8; text-align:center; padding:14px; background:#fff; border-radius:8px; border:1px solid #e2e8f0;">No paid utang history yet.</p>'
-          : `<div style="background:#fff; padding:4px 12px; border-radius:8px; border:1px solid #e2e8f0;">` +
-            this.paidCustomers.map((p, pIdx) => `
-              <div class="ret-item">
-                <div>
-                  <strong>${p.customer}</strong>
-                  <span style="background:#d1fae5; color:#059669; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:bold; margin-left:4px;">PAID</span><br>
-                  <small style="color:#64748b;">Cleared: ${p.paidDate || 'N/A'} • ${p.orList.length} OR(s) • <strong style="color:#0f172a;">${formatPeso(p.totalCleared)}</strong></small>
-                </div>
-                <button type="button" class="btn-add" style="padding:6px 10px; font-size:11px; white-space:nowrap;" onclick="posApp.ownerMgr.reprintClearance(${pIdx})">🖨️ Reprint</button>
-              </div>
-            `).join('') + `</div>`
-        }
       `;
 
-      document.getElementById('ownerTabUtang').innerHTML = allTimeUtangBanner + unpaidSectionHtml + paidHistoryHtml;
+      const paidHistoryHtml = this.paidCustomers.length === 0
+        ? '<p style="font-size:12px; color:#94a3b8; text-align:center; padding:18px; background:#fff; border-radius:8px; border:1px solid #e2e8f0;">No paid utang history yet.</p>'
+        : `<div style="background:#fff; padding:4px 12px; border-radius:8px; border:1px solid #e2e8f0;">` +
+          this.paidCustomers.map((p, pIdx) => `
+            <div class="ret-item">
+              <div>
+                <strong>${p.customer}</strong>
+                <span style="background:#d1fae5; color:#059669; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:bold; margin-left:4px;">PAID</span><br>
+                <small style="color:#64748b;">Cleared: ${p.paidDate || 'N/A'} • ${p.orList.length} OR(s) • <strong style="color:#0f172a;">${formatPeso(p.totalCleared)}</strong></small>
+              </div>
+              <button type="button" class="btn-add" style="padding:6px 10px; font-size:11px; white-space:nowrap;" onclick="posApp.ownerMgr.reprintClearance(${pIdx})">🖨️ Reprint</button>
+            </div>
+          `).join('') + `</div>`;
+
+      document.getElementById('ownerTabUtang').innerHTML = `
+        ${subTabsHtml}
+        <div id="utangPaneUnpaid">
+          ${activeBannerHtml}
+          ${unpaidSectionHtml}
+        </div>
+        <div id="utangPanePaid" style="display:none;">
+          ${paidBannerHtml}
+          ${paidHistoryHtml}
+        </div>
+      `;
+
+      this.switchUtangSubTab(this.activeUtangSubTab || 'unpaid');
     }
+
+   
     const todayBreakdownHtml = `
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
         <span style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase;">📅 Today's Transactions Breakdown</span>
