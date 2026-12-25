@@ -150,6 +150,7 @@ class OwnerDashboardManager {
     this.isEnabled = false;
     this.activeOwnerPin = "";
     this.customers = [];
+    this.paidCustomers = [];
     this.pendingCustomer = null;
     this.lastClearancePayload = null;
     this.pinModal = document.getElementById('ownerPinModal');
@@ -230,7 +231,8 @@ class OwnerDashboardManager {
       this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
     }
   }
-    toggleSidebar(force) {
+
+  toggleSidebar(force) {
     const sb = document.getElementById('ownerSidebar');
     const bd = document.getElementById('ownerSbBackdrop');
     if (!sb || !bd) return;
@@ -276,9 +278,9 @@ class OwnerDashboardManager {
 
     this.toggleSidebar(false);
   }
-
-  render(d) {
+    render(d) {
     this.customers = d.consolidatedCustomers || [];
+    this.paidCustomers = d.paidCustomers || [];
     const margin = d.totalSales > 0 ? ((d.totalProfit / d.totalSales) * 100).toFixed(1) + '%' : '0.0%';
     const mLabel = d.monthLabel || 'Current Month';
 
@@ -367,40 +369,210 @@ class OwnerDashboardManager {
 
     if (!d.hasUtangTab) {
       document.getElementById('ownerTabUtang').innerHTML = allTimeUtangBanner + '<p style="font-size:12px; color:#64748b; text-align:center; padding:20px;">Utang Tracker is not activated for this store.</p>';
-    } else if (this.customers.length === 0) {
-      document.getElementById('ownerTabUtang').innerHTML = allTimeUtangBanner + '<p style="font-size:12px; color:#059669; text-align:center; padding:20px;">🎉 No unpaid credit balances!</p>';
     } else {
-      const custListHtml = this.customers.map((c, idx) => {
-        const orHtml = c.orList.map((g, orIdx) => `
-          <div style="margin-top:6px; padding-top:6px; ${orIdx > 0 ? 'border-top:1px dashed #cbd5e1;' : ''}">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
-              <div style="font-size:11px; font-weight:bold; color:#334155;">
-                OR: ${g.orNo} <span style="font-weight:normal; color:#94a3b8;">(${g.date})</span> — <span style="color:#dc2626;">${formatPeso(g.orTotal)}</span>
+      const unpaidSectionHtml = this.customers.length === 0
+        ? '<p style="font-size:12px; color:#059669; text-align:center; padding:16px; background:#fff; border-radius:8px; border:1px solid #e2e8f0; margin-bottom:16px;">🎉 No unpaid credit balances!</p>'
+        : this.customers.map((c, idx) => {
+            const orHtml = c.orList.map((g, orIdx) => `
+              <div style="margin-top:6px; padding-top:6px; ${orIdx > 0 ? 'border-top:1px dashed #cbd5e1;' : ''}">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+                  <div style="font-size:11px; font-weight:bold; color:#334155;">
+                    OR: ${g.orNo} <span style="font-weight:normal; color:#94a3b8;">(${g.date})</span> — <span style="color:#dc2626;">${formatPeso(g.orTotal)}</span>
+                  </div>
+                  <button type="button" class="btn-mark-paid" style="padding:4px 8px; font-size:10px;" onclick="posApp.ownerMgr.openPayModal(${idx}, ${orIdx})">✓ Mark Paid</button>
+                </div>
+                <div style="padding-left:8px; font-size:12px; color:#475569;">
+                  ${g.items.map(it => `<div>• ${it}</div>`).join('')}
+                </div>
               </div>
-              <button type="button" class="btn-mark-paid" style="padding:4px 8px; font-size:10px;" onclick="posApp.ownerMgr.openPayModal(${idx}, ${orIdx})">✓ Mark Paid</button>
-            </div>
-            <div style="padding-left:8px; font-size:12px; color:#475569;">
-              ${g.items.map(it => `<div>• ${it}</div>`).join('')}
-            </div>
-          </div>
-        `).join('');
+            `).join('');
 
-        return `
-          <div class="ret-item" style="background:#fff; padding:12px; border-radius:8px; border:1px solid #e2e8f0; margin-bottom:8px; align-items:flex-start; flex-direction:column; gap:8px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:8px;">
-              <div style="font-size:14px;">
-                <strong>${c.customer}</strong> — <strong style="color:#dc2626;">${formatPeso(c.totalBalance)}</strong>
+            return `
+              <div class="ret-item" style="background:#fff; padding:12px; border-radius:8px; border:1px solid #e2e8f0; margin-bottom:8px; align-items:flex-start; flex-direction:column; gap:8px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:8px;">
+                  <div style="font-size:14px;">
+                    <strong>${c.customer}</strong> — <strong style="color:#dc2626;">${formatPeso(c.totalBalance)}</strong>
+                  </div>
+                  ${c.orList.length > 1 ? `<button type="button" class="btn-partial" onclick="posApp.ownerMgr.openPayModal(${idx}, -1)">✓ Pay All</button>` : ''}
+                </div>
+                <div style="width:100%; background:#f8fafc; padding:6px 10px 8px; border-radius:6px; border:1px solid #e2e8f0;">
+                  ${orHtml}
+                </div>
               </div>
-              ${c.orList.length > 1 ? `<button type="button" class="btn-partial" onclick="posApp.ownerMgr.openPayModal(${idx}, -1)">✓ Pay All</button>` : ''}
-            </div>
-            <div style="width:100%; background:#f8fafc; padding:6px 10px 8px; border-radius:6px; border:1px solid #e2e8f0;">
-              ${orHtml}
-            </div>
-          </div>
-        `;
+            `;
+          }).join('');
+
+      const paidTotalSum = this.paidCustomers.reduce((s, p) => s + Number(p.totalCleared || 0), 0);
+      const paidHistoryHtml = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin:18px 0 8px;">
+          <span style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase;">✅ Settled / Paid Utang History</span>
+          <span style="background:#d1fae5; color:#065f46; padding:3px 9px; border-radius:99px; font-size:11px; font-weight:bold;">Total Paid: ${formatPeso(paidTotalSum)}</span>
+        </div>
+        ${this.paidCustomers.length === 0
+          ? '<p style="font-size:12px; color:#94a3b8; text-align:center; padding:14px; background:#fff; border-radius:8px; border:1px solid #e2e8f0;">No paid utang history yet.</p>'
+          : `<div style="background:#fff; padding:4px 12px; border-radius:8px; border:1px solid #e2e8f0;">` +
+            this.paidCustomers.map((p, pIdx) => `
+              <div class="ret-item">
+                <div>
+                  <strong>${p.customer}</strong>
+                  <span style="background:#d1fae5; color:#059669; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:bold; margin-left:4px;">PAID</span><br>
+                  <small style="color:#64748b;">Cleared: ${p.paidDate || 'N/A'} • ${p.orList.length} OR(s) • <strong style="color:#0f172a;">${formatPeso(p.totalCleared)}</strong></small>
+                </div>
+                <button type="button" class="btn-add" style="padding:6px 10px; font-size:11px; white-space:nowrap;" onclick="posApp.ownerMgr.reprintClearance(${pIdx})">🖨️ Reprint</button>
+              </div>
+            `).join('') + `</div>`
+        }
+      `;
+
+      document.getElementById('ownerTabUtang').innerHTML = allTimeUtangBanner + unpaidSectionHtml + paidHistoryHtml;
+    }
+  render(d) {
+    this.customers = d.consolidatedCustomers || [];
+    this.paidCustomers = d.paidCustomers || [];
+    const margin = d.totalSales > 0 ? ((d.totalProfit / d.totalSales) * 100).toFixed(1) + '%' : '0.0%';
+    const mLabel = d.monthLabel || 'Current Month';
+
+    document.getElementById('utangBadge').innerText = this.customers.length;
+
+    const todayBannerHtml = `
+      <div style="background:#0f172a; color:#fff; border-radius:10px; padding:12px 14px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; border-left:4px solid #fbbf24;">
+        <div>
+          <span style="display:block; font-size:10px; font-weight:bold; color:#94a3b8; text-transform:uppercase;">📅 Today's Sales</span>
+          <strong style="font-size:18px; color:#fbbf24;">${formatPeso(d.todaySales)}</strong>
+        </div>
+        <div style="text-align:right;">
+          <span style="display:block; font-size:10px; font-weight:bold; color:#94a3b8; text-transform:uppercase;">💰 Today's Profit</span>
+          <strong style="font-size:18px; color:#34d399;">${formatPeso(d.todayProfit)}</strong>
+        </div>
+      </div>
+    `;
+
+    const monthlyKpiHtml = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <span style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase;">📊 Monthly Summary</span>
+        <span style="background:#e2e8f0; color:#0f172a; padding:3px 9px; border-radius:99px; font-size:11px; font-weight:bold;">${mLabel}</span>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card hero" style="border-top-color:#1e3a8a;">
+          <span>Total Sales</span>
+          <strong>${formatPeso(d.totalSales)}</strong>
+        </div>
+        <div class="kpi-card hero" style="border-top-color:#059669;">
+          <span>Net Profit (${margin})</span>
+          <strong style="color:#059669;">${formatPeso(d.totalProfit)}</strong>
+        </div>
+        <div class="kpi-card sub" style="border-top-color:#0f766e;">
+          <span>Cash Sales</span>
+          <strong>${formatPeso(d.cashSales)}</strong>
+        </div>
+        <div class="kpi-card sub" style="border-top-color:#0284c7;">
+          <span>GCash / Bank</span>
+          <strong>${formatPeso(d.digitalSales)}</strong>
+        </div>
+        <div class="kpi-card sub" style="border-top-color:#dc2626;">
+          <span>Month Utang</span>
+          <strong style="color:#dc2626;">${formatPeso(d.monthUtang)}</strong>
+        </div>
+      </div>
+    `;
+
+    const maxCat = d.categories.length > 0 ? d.categories[0].sales : 1;
+    const catHtml = d.categories.length === 0 ? '<p style="font-size:12px; color:#94a3b8;">No sales recorded this month.</p>' :
+      d.categories.map(c => {
+        const pct = Math.max(5, Math.round((c.sales / maxCat) * 100));
+        return `<div class="bar-row">
+          <div class="bar-meta"><strong>${c.name}</strong><span>${formatPeso(c.sales)}</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div>
+        </div>`;
       }).join('');
 
-      document.getElementById('ownerTabUtang').innerHTML = allTimeUtangBanner + custListHtml;
+    const topHtml = d.topItems.length === 0 ? '<p style="font-size:12px; color:#94a3b8;">No items sold yet.</p>' :
+      d.topItems.map((it, i) => `
+        <div class="ret-item">
+          <div><strong>#${i + 1} ${it.name}</strong><br><small style="color:#64748b;">Sold: ${it.qty} ${it.unit} | Profit: ${formatPeso(it.profit)}</small></div>
+          <strong style="color:#0f172a;">${formatPeso(it.sales)}</strong>
+        </div>
+      `).join('');
+
+    document.getElementById('ownerTabOverview').innerHTML = `
+      ${todayBannerHtml}
+      ${monthlyKpiHtml}
+      <h4 style="margin:0 0 10px; font-size:13px; color:#0f172a;">📦 Sales Share per Category (${mLabel})</h4>
+      <div style="background:#fff; padding:12px; border-radius:8px; border:1px solid #e2e8f0; margin-bottom:16px;">${catHtml}</div>
+      <h4 style="margin:0 0 8px; font-size:13px; color:#0f172a;">🏆 Top Selling Items (${mLabel})</h4>
+      <div style="background:#fff; padding:4px 12px; border-radius:8px; border:1px solid #e2e8f0;">${topHtml}</div>
+    `;
+
+    const allTimeUtangBanner = `
+      <div class="kpi-card" style="border-top-color:#dc2626; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <span>Unpaid Utang (All-Time)</span>
+          <strong style="font-size:20px; color:#dc2626;">${formatPeso(d.hasUtangTab ? d.totalUnpaidAllTime : d.monthUtang)}</strong>
+        </div>
+        <span style="background:#fee2e2; color:#b91c1c; padding:4px 10px; border-radius:99px; font-size:11px; font-weight:bold;">
+          ${this.customers.length} Customer(s)
+        </span>
+      </div>
+    `;
+
+    if (!d.hasUtangTab) {
+      document.getElementById('ownerTabUtang').innerHTML = allTimeUtangBanner + '<p style="font-size:12px; color:#64748b; text-align:center; padding:20px;">Utang Tracker is not activated for this store.</p>';
+    } else {
+      const unpaidSectionHtml = this.customers.length === 0
+        ? '<p style="font-size:12px; color:#059669; text-align:center; padding:16px; background:#fff; border-radius:8px; border:1px solid #e2e8f0; margin-bottom:16px;">🎉 No unpaid credit balances!</p>'
+        : this.customers.map((c, idx) => {
+            const orHtml = c.orList.map((g, orIdx) => `
+              <div style="margin-top:6px; padding-top:6px; ${orIdx > 0 ? 'border-top:1px dashed #cbd5e1;' : ''}">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+                  <div style="font-size:11px; font-weight:bold; color:#334155;">
+                    OR: ${g.orNo} <span style="font-weight:normal; color:#94a3b8;">(${g.date})</span> — <span style="color:#dc2626;">${formatPeso(g.orTotal)}</span>
+                  </div>
+                  <button type="button" class="btn-mark-paid" style="padding:4px 8px; font-size:10px;" onclick="posApp.ownerMgr.openPayModal(${idx}, ${orIdx})">✓ Mark Paid</button>
+                </div>
+                <div style="padding-left:8px; font-size:12px; color:#475569;">
+                  ${g.items.map(it => `<div>• ${it}</div>`).join('')}
+                </div>
+              </div>
+            `).join('');
+
+            return `
+              <div class="ret-item" style="background:#fff; padding:12px; border-radius:8px; border:1px solid #e2e8f0; margin-bottom:8px; align-items:flex-start; flex-direction:column; gap:8px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:8px;">
+                  <div style="font-size:14px;">
+                    <strong>${c.customer}</strong> — <strong style="color:#dc2626;">${formatPeso(c.totalBalance)}</strong>
+                  </div>
+                  ${c.orList.length > 1 ? `<button type="button" class="btn-partial" onclick="posApp.ownerMgr.openPayModal(${idx}, -1)">✓ Pay All</button>` : ''}
+                </div>
+                <div style="width:100%; background:#f8fafc; padding:6px 10px 8px; border-radius:6px; border:1px solid #e2e8f0;">
+                  ${orHtml}
+                </div>
+              </div>
+            `;
+          }).join('');
+
+      const paidTotalSum = this.paidCustomers.reduce((s, p) => s + Number(p.totalCleared || 0), 0);
+      const paidHistoryHtml = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin:18px 0 8px;">
+          <span style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase;">✅ Settled / Paid Utang History</span>
+          <span style="background:#d1fae5; color:#065f46; padding:3px 9px; border-radius:99px; font-size:11px; font-weight:bold;">Total Paid: ${formatPeso(paidTotalSum)}</span>
+        </div>
+        ${this.paidCustomers.length === 0
+          ? '<p style="font-size:12px; color:#94a3b8; text-align:center; padding:14px; background:#fff; border-radius:8px; border:1px solid #e2e8f0;">No paid utang history yet.</p>'
+          : `<div style="background:#fff; padding:4px 12px; border-radius:8px; border:1px solid #e2e8f0;">` +
+            this.paidCustomers.map((p, pIdx) => `
+              <div class="ret-item">
+                <div>
+                  <strong>${p.customer}</strong>
+                  <span style="background:#d1fae5; color:#059669; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:bold; margin-left:4px;">PAID</span><br>
+                  <small style="color:#64748b;">Cleared: ${p.paidDate || 'N/A'} • ${p.orList.length} OR(s) • <strong style="color:#0f172a;">${formatPeso(p.totalCleared)}</strong></small>
+                </div>
+                <button type="button" class="btn-add" style="padding:6px 10px; font-size:11px; white-space:nowrap;" onclick="posApp.ownerMgr.reprintClearance(${pIdx})">🖨️ Reprint</button>
+              </div>
+            `).join('') + `</div>`
+        }
+      `;
+
+      document.getElementById('ownerTabUtang').innerHTML = allTimeUtangBanner + unpaidSectionHtml + paidHistoryHtml;
     }
     const todayBreakdownHtml = `
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
@@ -525,7 +697,6 @@ class OwnerDashboardManager {
       grandTotal: grandSettled
     };
 
-
     document.getElementById('utangSumMeta').innerHTML =
       `<strong>Customer:</strong> ${c.customer}<br>` +
       `<strong>Date Cleared:</strong> ${todayStr}<br>` +
@@ -545,9 +716,50 @@ class OwnerDashboardManager {
     document.getElementById('utangSummaryModal').style.display = 'flex';
   }
 
+  reprintClearance(pIdx) {
+    const p = this.paidCustomers[pIdx];
+    if (!p) return;
+    const allOrs = p.orList || [];
+    const grandSettled = Number(p.totalCleared || 0);
+
+    this.lastClearancePayload = {
+      receiptNo: "UTANG-CLEARANCE",
+      date: p.paidDate || new Date().toLocaleDateString('en-CA'),
+      paymentType: "UTANG SETTLED (REPRINT)",
+      remarks: p.customer,
+      items: allOrs.map(g => ({
+        orNo: g.orNo,
+        orDate: g.date,
+        subItems: g.items || [],
+        qty: 1,
+        price: Number(g.orTotal || 0)
+      })),
+      grandTotal: grandSettled
+    };
+
+    document.getElementById('utangSumMeta').innerHTML =
+      `<strong>Customer:</strong> ${p.customer}<br>` +
+      `<strong>Date Cleared:</strong> ${p.paidDate || 'N/A'}<br>` +
+      `<strong>Status:</strong> Settled (Reprint)`;
+
+    const itemsSection =
+      `<div style="font-weight:bold; font-size:10px; color:#475569; margin-bottom:4px;">ORs &amp; ITEMS SETTLED:</div>` +
+      allOrs.map(g => `
+        <div style="margin-bottom:6px;">
+          <strong>OR: ${g.orNo}</strong> (${g.date}) — <strong>${formatPeso(g.orTotal)}</strong><br>
+          ${(g.items || []).map(it => `<div style="padding-left:8px;">• ${it}</div>`).join('')}
+        </div>
+      `).join('');
+
+    document.getElementById('utangSumItems').innerHTML = itemsSection;
+    document.getElementById('utangSumTotal').innerText = formatPeso(grandSettled);
+    document.getElementById('utangSummaryModal').style.display = 'flex';
+  }
+
   printClearance() {
     if (this.lastClearancePayload && this.app.receipt) {
       this.app.receipt.printViaBridge(this.lastClearancePayload);
     }
   }
 }
+
