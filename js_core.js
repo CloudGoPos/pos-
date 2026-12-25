@@ -135,18 +135,30 @@ class DirectBluetoothPrinter {
 
     this.isPrinting = true;
     try {
-      // 1-Time Pairing: Magtatanong lang kung wala pang naka-pair na printer
+      // 1-Time Pairing + Auto-Remember kahit mag-refresh ang browser
       if (!this.savedDevice) {
-        posApp.showStatus("🔵 Select your GOOJPRT printer...", "#dbeafe", "#1d4ed8");
-        const device = await navigator.bluetooth.requestDevice({
-          acceptAllDevices: true,
-          optionalServices: this.services
-        });
-        this.savedDevice = device;
+        if (navigator.bluetooth.getDevices) {
+          try {
+            const permitted = await navigator.bluetooth.getDevices();
+            if (permitted && permitted.length > 0) {
+              this.savedDevice = permitted[0];
+            }
+          } catch (e) {}
+        }
+
+        if (!this.savedDevice) {
+          posApp.showStatus("🔵 Select your GOOJPRT printer...", "#dbeafe", "#1d4ed8");
+          this.savedDevice = await navigator.bluetooth.requestDevice({
+            acceptAllDevices: true,
+            optionalServices: this.services
+          });
+        }
+
         this.savedDevice.addEventListener('gattserverdisconnected', () => {
           this.characteristic = null;
         });
       }
+
 
       // Auto-Reconnect kung natulog ang Bluetooth sa background
       if (!this.savedDevice.gatt.connected || !this.characteristic) {
