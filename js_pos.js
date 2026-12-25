@@ -38,27 +38,50 @@ class PosApp {
       return;
     }
 
+    const cacheKey = 'cg_boot_' + this.clientId;
+    const cachedRaw = localStorage.getItem(cacheKey);
+    let hasCache = false;
+
+    // 1. INSTANT BOOT: Kung nabuksan na dati ang store sa phone na ito, i-load agad sa loob ng 0ms!
+    if (cachedRaw) {
+      try {
+        const cachedBoot = JSON.parse(cachedRaw);
+        this.applyBootConfig(cachedBoot);
+        hasCache = true;
+      } catch (e) {}
+    }
+
+    // 2. BACKGROUND SYNC: Kunin ang latest store status nang hindi pinaghihintay ang cashier
     try {
-      this.auth.btn.disabled = true;
-      this.auth.btn.innerText = "Loading Store...";
+      if (!hasCache) {
+        this.auth.btn.disabled = true;
+        this.auth.btn.innerText = "Loading Store...";
+      }
       const boot = await callApi('getStoreBootInfo', { clientId: this.clientId });
-      window.APP_CONFIG = boot;
-
-      document.title = boot.storeName || "CloudGo POS";
-      document.querySelectorAll('.dynamic-store-name').forEach(el => {
-        el.innerText = boot.storeName || "CloudGo POS";
-      });
-
-      this.receipt.setEnabled(boot.enableReceipt);
-      this.ownerMgr.setEnabled(boot.enableOwnerGui);
-
-      this.auth.btn.innerText = "Unlock POS";
-      this.auth.setStoreValidity(boot.isValidClient);
+      localStorage.setItem(cacheKey, JSON.stringify(boot));
+      this.applyBootConfig(boot, !hasCache);
     } catch (err) {
-      this.auth.btn.innerText = "Unlock POS";
-      this.auth.showError("Connection error: " + err.message);
+      if (!hasCache) {
+        this.auth.btn.innerText = "Unlock POS";
+        this.auth.showError("Connection error: " + err.message);
+      }
     }
   }
+
+  applyBootConfig(boot, triggerAutoUnlock = true) {
+    window.APP_CONFIG = boot;
+    document.title = boot.storeName || "CloudGo POS";
+    document.querySelectorAll('.dynamic-store-name').forEach(el => {
+      el.innerText = boot.storeName || "CloudGo POS";
+    });
+    this.receipt.setEnabled(boot.enableReceipt);
+    this.ownerMgr.setEnabled(boot.enableOwnerGui);
+    this.auth.btn.innerText = "Unlock POS";
+    if (triggerAutoUnlock) {
+      this.auth.setStoreValidity(boot.isValidClient);
+    }
+  }
+
 
   setTodayDate() {
     const now = new Date();
