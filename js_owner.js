@@ -516,13 +516,15 @@ class OwnerDashboardManager {
       paymentType: "UTANG SETTLED",
       remarks: c.customer,
       items: allOrs.map(g => ({
-        name: `OR: ${g.orNo} (${g.date})`,
+        orNo: g.orNo,
+        orDate: g.date,
+        subItems: g.items || [],
         qty: 1,
-        unit: "OR",
         price: Number(g.orTotal || 0)
       })),
       grandTotal: grandSettled
     };
+
 
     document.getElementById('utangSumMeta').innerHTML =
       `<strong>Customer:</strong> ${c.customer}<br>` +
