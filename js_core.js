@@ -186,15 +186,29 @@ class DirectBluetoothPrinter {
       escpos += LINE;
 
       (data.items || []).forEach(item => {
-        const qty = Number(item.qty || 0);
-        const price = Number(item.price || 0);
-        const unit = item.unit || 'pcs';
-        const lineTotal = Number(item.subtotal ?? (qty * price)).toFixed(2);
+        if (isClearance) {
+          const orTitle = `OR: ${item.orNo || ''}`;
+          const dateLeft = `  Date: ${item.orDate || ''}`;
+          const amtRight = Number(item.price || 0).toFixed(2);
+          const spaceCount = Math.max(1, 32 - dateLeft.length - amtRight.length);
 
-        escpos += `${item.name || 'Item'}\n`;
-        const qtyText = isClearance ? `  Settled OR` : `  ${qty} ${unit} x ${price.toFixed(2)}`;
-        const spaceCount = Math.max(1, 32 - qtyText.length - lineTotal.length);
-        escpos += qtyText + ' '.repeat(spaceCount) + lineTotal + '\n';
+          escpos += BOLD_ON + orTitle + '\n' + BOLD_OFF;
+          escpos += dateLeft + ' '.repeat(spaceCount) + amtRight + '\n';
+
+          (item.subItems || []).forEach(sub => {
+            escpos += this.wrapText(`  - ${sub}`, 32);
+          });
+        } else {
+          const qty = Number(item.qty || 0);
+          const price = Number(item.price || 0);
+          const unit = item.unit || 'pcs';
+          const lineTotal = Number(item.subtotal ?? (qty * price)).toFixed(2);
+
+          escpos += this.wrapText(item.name || 'Item', 32);
+          const qtyText = `  ${qty} ${unit} x ${price.toFixed(2)}`;
+          const spaceCount = Math.max(1, 32 - qtyText.length - lineTotal.length);
+          escpos += qtyText + ' '.repeat(spaceCount) + lineTotal + '\n';
+        }
       });
 
       escpos += LINE;
@@ -236,6 +250,22 @@ class DirectBluetoothPrinter {
     const spaceCount = Math.max(1, 32 - label.length - value.length);
     return label + ' '.repeat(spaceCount) + value + '\n';
   }
+    wrapText(text, maxWidth = 32) {
+    const words = String(text || '').split(' ');
+    let lines = '';
+    let current = '';
+    words.forEach(w => {
+      if ((current + (current ? ' ' : '') + w).length <= maxWidth) {
+        current += (current ? ' ' : '') + w;
+      } else {
+        if (current) lines += current + '\n';
+        current = w.slice(0, maxWidth);
+      }
+    });
+    if (current) lines += current + '\n';
+    return lines;
+  }
+
 }
 
 class ReceiptManager {
