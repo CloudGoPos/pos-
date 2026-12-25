@@ -238,7 +238,17 @@ class DirectBluetoothPrinter {
         await new Promise(r => setTimeout(r, 20));
       }
 
-      posApp.showStatus("✅ Receipt printed!", "#d1fae5", "#065f46");
+     posApp.showStatus("✅ Receipt printed!", "#d1fae5", "#065f46");
+
+      // Kusang isara ang receipt o clearance modal pagkatapos mag-print
+      setTimeout(() => {
+        const recModal = document.getElementById('receiptModal');
+        const utangModal = document.getElementById('utangSummaryModal');
+        if (recModal) recModal.style.display = 'none';
+        if (utangModal) utangModal.style.display = 'none';
+      }, 600);
+
+      
     } catch (err) {
       this.savedDevice = null;
       this.characteristic = null;
