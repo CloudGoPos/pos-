@@ -186,37 +186,38 @@ class DirectBluetoothPrinter {
       escpos += `Customer: ${customer}\n`;
       escpos += LINE;
 
-      (data.items || []).forEach(item => {
-        if (isClearance) {
-          const orTitle = `OR: ${item.orNo || ''}`;
-          const dateLeft = `  Date: ${item.orDate || ''}`;
-          const amtRight = Number(item.price || 0).toFixed(2);
-          const spaceCount = Math.max(1, 32 - dateLeft.length - amtRight.length);
+   const itemsList = data.items || [];
+   itemsList.forEach((item, idx) => {
+     if (isClearance) {
+       if (idx > 0) escpos += '- - - - - - - - - - - - - - - -\n';
+       const orTitle = `OR: ${this.cleanText(item.orNo || '')}`;
+       const dateLeft = `  Date: ${this.cleanText(item.orDate || '')}`;
+       const amtRight = this.formatMoney(item.price || 0);
+       const spaceCount = Math.max(1, 32 - dateLeft.length - amtRight.length);
 
-          escpos += BOLD_ON + orTitle + '\n' + BOLD_OFF;
-          escpos += dateLeft + ' '.repeat(spaceCount) + amtRight + '\n';
+       escpos += BOLD_ON + orTitle + '\n' + BOLD_OFF;
+       escpos += dateLeft + ' '.repeat(spaceCount) + amtRight + '\n';
 
-          (item.subItems || []).forEach(sub => {
-            escpos += this.wrapText(`  - ${this.cleanText(sub)}`, 32);
-          });
+       (item.subItems || []).forEach(sub => {
+         escpos += this.formatSubItem(this.cleanText(sub));
+       });
+     } else {
+       const qty = Number(item.qty || 0);
+       const price = Number(item.price || 0);
+       const unit = this.cleanText(item.unit || 'pcs');
+       const lineTotal = this.formatMoney(item.subtotal ?? (qty * price));
 
-        } else {
-          const qty = Number(item.qty || 0);
-          const price = Number(item.price || 0);
-          const unit = item.unit || 'pcs';
-          const lineTotal = Number(item.subtotal ?? (qty * price)).toFixed(2);
+       escpos += this.wrapText(this.cleanText(item.name || 'Item'), 32);
+       const qtyText = `  ${qty} ${unit} x ${this.formatMoney(price)}`;
+       const spaceCount = Math.max(1, 32 - qtyText.length - lineTotal.length);
+       escpos += qtyText + ' '.repeat(spaceCount) + lineTotal + '\n';
+     }
+   });
 
-          escpos += this.wrapText(this.cleanText(item.name || 'Item'), 32);
-          const qtyText = `  ${qty} ${unit} x ${price.toFixed(2)}`;
-          const spaceCount = Math.max(1, 32 - qtyText.length - lineTotal.length);
-          escpos += qtyText + ' '.repeat(spaceCount) + lineTotal + '\n';
-        }
-      });
-
-      escpos += LINE;
-      const totalLabel = isClearance ? "TOTAL CLEARED:" : "TOTAL:";
-      escpos += BOLD_ON + this.formatRow(totalLabel, "PHP " + grandTotal.toFixed(2)) + BOLD_OFF;
-      escpos += LINE;
+   escpos += LINE;
+   const totalLabel = isClearance ? "TOTAL CLEARED:" : "TOTAL:";
+   escpos += BOLD_ON + this.formatRow(totalLabel, "PHP " + this.formatMoney(grandTotal)) + BOLD_OFF;
+   escpos += LINE;
 
       escpos += ALIGN_LEFT;
       escpos += "\nReceived by / Signature:\n\n";
@@ -262,6 +263,27 @@ class DirectBluetoothPrinter {
     const spaceCount = Math.max(1, 32 - label.length - value.length);
     return label + ' '.repeat(spaceCount) + value + '\n';
   }
+
+    formatMoney(n) {
+    return Number(n || 0).toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+
+  formatSubItem(cleanSub) {
+    const parts = cleanSub.split(/\s+-\s+PHP\s+/i);
+    if (parts.length === 2) {
+      const left = '  - ' + parts[0].trim();
+      const right = parts[1].trim();
+      if (left.length + 1 + right.length <= 32) {
+        return left + ' '.repeat(32 - left.length - right.length) + right + '\n';
+      }
+      return this.wrapText(left, 32) + ' '.repeat(Math.max(1, 32 - right.length)) + right + '\n';
+    }
+    return this.wrapText('  - ' + cleanSub, 32);
+  }
+
     wrapText(text, maxWidth = 32) {
     const words = String(text || '').split(' ');
     let lines = '';
