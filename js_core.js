@@ -165,11 +165,12 @@ class DirectBluetoothPrinter {
       const BOLD_OFF = ESC + 'E\x00';
       const LINE = '--------------------------------\n';
 
-      const storeName = String((window.APP_CONFIG && window.APP_CONFIG.storeName) || "CLOUDGO POS").toUpperCase();
-      const orNo = data.receiptNo || data.orNo || "N/A";
-      const dateStr = data.date || "";
-      const payType = data.paymentType || "Cash";
-      const customer = data.remarks || data.customer || "Walk-in";
+      const storeName = this.cleanText((window.APP_CONFIG && window.APP_CONFIG.storeName) || "CLOUDGO POS").toUpperCase();
+      const orNo = this.cleanText(data.receiptNo || data.orNo || "N/A");
+      const dateStr = this.cleanText(data.date || "");
+      const payType = this.cleanText(data.paymentType || "Cash");
+      const customer = this.cleanText(data.remarks || data.customer || "Walk-in");
+
       const grandTotal = Number(data.grandTotal ?? data.total ?? 0);
       const isClearance = orNo === "UTANG-CLEARANCE";
 
@@ -196,15 +197,16 @@ class DirectBluetoothPrinter {
           escpos += dateLeft + ' '.repeat(spaceCount) + amtRight + '\n';
 
           (item.subItems || []).forEach(sub => {
-            escpos += this.wrapText(`  - ${sub}`, 32);
+            escpos += this.wrapText(`  - ${this.cleanText(sub)}`, 32);
           });
+
         } else {
           const qty = Number(item.qty || 0);
           const price = Number(item.price || 0);
           const unit = item.unit || 'pcs';
           const lineTotal = Number(item.subtotal ?? (qty * price)).toFixed(2);
 
-          escpos += this.wrapText(item.name || 'Item', 32);
+          escpos += this.wrapText(this.cleanText(item.name || 'Item'), 32);
           const qtyText = `  ${qty} ${unit} x ${price.toFixed(2)}`;
           const spaceCount = Math.max(1, 32 - qtyText.length - lineTotal.length);
           escpos += qtyText + ' '.repeat(spaceCount) + lineTotal + '\n';
@@ -265,6 +267,18 @@ class DirectBluetoothPrinter {
     if (current) lines += current + '\n';
     return lines;
   }
+
+    cleanText(str) {
+    return String(str || '')
+      .replace(/₱/g, 'PHP ')
+      .replace(/[Ññ]/g, m => (m === 'Ñ' ? 'N' : 'n'))
+      .replace(/[–—]/g, '-')
+      .replace(/[•·]/g, '-')
+      .replace(/[“”]/g, '"')
+      .replace(/[‘’]/g, "'")
+      .replace(/[^\x20-\x7E\n]/g, '');
+  }
+
 
 }
 
