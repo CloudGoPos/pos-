@@ -402,7 +402,6 @@ class OwnerDashboardManager {
 
       document.getElementById('ownerTabUtang').innerHTML = allTimeUtangBanner + custListHtml;
     }
-
     const todayBreakdownHtml = `
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
         <span style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase;">📅 Today's Transactions Breakdown</span>
@@ -416,104 +415,137 @@ class OwnerDashboardManager {
         <div class="kpi-card sub" style="border-top-color:#0284c7;">
           <span>GCash / Bank</span>
           <strong style="color:#1d4ed8;">${formatPeso(d.todayDigital)}</strong>
-        </div>Utang (Today)
-${formatPeso(d.todayUtang)}
+        </div>
+        <div class="kpi-card sub" style="border-top-color:#dc2626;">
+          <span>Utang (Today)</span>
+          <strong style="color:#dc2626;">${formatPeso(d.todayUtang)}</strong>
+        </div>
+      </div>
+    `;
 
+    const recentLogsHtml = d.recentTx.length === 0 ?
+      '<p style="font-size:12px; color:#94a3b8; text-align:center; padding:16px;">No recent transactions.</p>' :
+      `<div style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase; margin-bottom:8px;">🧾 Latest Transaction Logs</div>` +
+      `<div style="background:#fff; padding:4px 12px; border-radius:8px; border:1px solid #e2e8f0;">` +
+      d.recentTx.map(t => {
+        const pay = String(t.payment || '').trim();
+        let payStyle = 'background:#f1f5f9; color:#334155;';
+        if (pay === 'Utang') {
+          payStyle = 'background:#fee2e2; color:#dc2626;';
+        } else if (pay === 'Cash') {
+          payStyle = 'background:#d1fae5; color:#059669;';
+        } else if (pay === 'GCash' || pay === 'Bank Transfer') {
+          payStyle = 'background:#dbeafe; color:#1d4ed8;';
+        }
 
-`;
-const recentLogsHtml = d.recentTx.length === 0 ?
-'No recent transactions.' :
-<div style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase; margin-bottom:8px;">🧾 Latest Transaction Logs</div> +
-<div style="background:#fff; padding:4px 12px; border-radius:8px; border:1px solid #e2e8f0;"> +
-d.recentTx.map(t => {
-const pay = String(t.payment || '').trim();
-let payStyle = 'background:#f1f5f9; color:#334155;';
-if (pay === 'Utang') {
-payStyle = 'background:#fee2e2; color:#dc2626;';
-} else if (pay === 'Cash') {
-payStyle = 'background:#d1fae5; color:#059669;';
-} else if (pay === 'GCash' || pay === 'Bank Transfer') {
-payStyle = 'background:#dbeafe; color:#1d4ed8;';
-}
-return <div class="ret-item"> <div> <strong>${t.name}</strong> (${t.qty} ${t.unit}) <span style="${payStyle} padding:2px 7px; border-radius:4px; font-size:10px; font-weight:bold; margin-left:4px; display:inline-block;">${pay}</span><br> <small style="color:#64748b;">${t.date} • ${t.remarks} • ${t.orNo}</small> </div> <div style="text-align:right; flex-shrink:0;"> <strong>${formatPeso(t.total)}</strong><br> <small style="color:#059669;">Profit: ${formatPeso(t.profit)}</small> </div> </div>;
-}).join('') + </div>;
-document.getElementById('ownerTabRecent').innerHTML = todayBreakdownHtml + recentLogsHtml;
-}
-openPayModal(custIdx, orIdx) {
-const c = this.customers[custIdx];
-if (!c) return;
-const isPayAll = orIdx === -1;
-const targetOr = isPayAll ? "ALL" : c.orList[orIdx].orNo;
-const payAmt = isPayAll ? c.totalBalance : c.orList[orIdx].orTotal;
-const isClearingAccount = isPayAll || c.orList.length === 1;
-this.pendingCustomer = { customerObj: c, targetOr, payAmt, isClearingAccount };
-document.getElementById('markPaidLabel').innerText = isPayAll
-? Mark ALL ORs for ${c.customer} (${formatPeso(payAmt)}) as PAID?
-: Mark OR ${targetOr} for ${c.customer} (${formatPeso(payAmt)}) as PAID?;
-document.getElementById('markPaidModal').style.display = 'flex';
-}
-closeMarkPaidModal() {
-document.getElementById('markPaidModal').style.display = 'none';
-this.pendingCustomer = null;
-}
-async confirmMarkPaid() {
-if (!this.pendingCustomer) return;
-const { customerObj, targetOr, payAmt, isClearingAccount } = this.pendingCustomer;
-const btn = document.getElementById('confirmMarkPaidBtn');
-btn.disabled = true;
-btn.innerText = "Saving...";
-try {
-await callApi('processUtangPaymentFromGui', {
-clientId: this.app.clientId,
-ownerPin: this.activeOwnerPin,
-customerName: customerObj.customer,
-targetOrNo: targetOr
-});
-btn.disabled = false;
-btn.innerText = "Yes, Mark Paid";
-this.closeMarkPaidModal();
-if (isClearingAccount) {
-this.showClearanceSummary(customerObj, payAmt);
-}
-this.refresh();
-} catch (err) {
-btn.disabled = false;
-btn.innerText = "Yes, Mark Paid";
-this.closeMarkPaidModal();
-this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
-}
-}
-showClearanceSummary(c, finalPaidAmount) {
-const todayStr = new Date().toLocaleDateString('en-CA');
-const allOrs = [...(c.paidTodayList || []), ...(c.orList || [])];
-const grandSettled = allOrs.reduce((sum, g) => sum + Number(g.orTotal || 0), 0);
-this.lastClearancePayload = {
-receiptNo: "UTANG-CLEARANCE",
-date: todayStr,
-paymentType: "UTANG SETTLED",
-remarks: c.customer,
-items: allOrs.map(g => ({
-name: OR: ${g.orNo} (${g.date}),
-qty: 1,
-unit: "OR",
-price: Number(g.orTotal || 0)
-})),
-grandTotal: grandSettled
-};
-document.getElementById('utangSumMeta').innerHTML =
-<strong>Customer:</strong> ${c.customer}<br> +
-<strong>Date Cleared:</strong> ${todayStr}<br> +
-<strong>Final Payment:</strong> ${formatPeso(finalPaidAmount)};
-const itemsSection =
-<div style="font-weight:bold; font-size:10px; color:#475569; margin-bottom:4px;">ORs &amp; ITEMS SETTLED:</div> +
-allOrs.map(g => <div style="margin-bottom:6px;"> <strong>OR: ${g.orNo}</strong> (${g.date}) — <strong>${formatPeso(g.orTotal)}</strong><br> ${g.items.map(it =>• ${it}).join('')} </div> ).join('');
-document.getElementById('utangSumItems').innerHTML = itemsSection;
-document.getElementById('utangSumTotal').innerText = formatPeso(grandSettled);
-document.getElementById('utangSummaryModal').style.display = 'flex';
-}
-printClearance() {
-if (this.lastClearancePayload && this.app.receipt) {
-this.app.receipt.printViaBridge(this.lastClearancePayload);
-}
-}
+        return `
+          <div class="ret-item">
+            <div>
+              <strong>${t.name}</strong> (${t.qty} ${t.unit})
+              <span style="${payStyle} padding:2px 7px; border-radius:4px; font-size:10px; font-weight:bold; margin-left:4px; display:inline-block;">${pay}</span><br>
+              <small style="color:#64748b;">${t.date} • ${t.remarks} • ${t.orNo}</small>
+            </div>
+            <div style="text-align:right; flex-shrink:0;">
+              <strong>${formatPeso(t.total)}</strong><br>
+              <small style="color:#059669;">Profit: ${formatPeso(t.profit)}</small>
+            </div>
+          </div>
+        `;
+      }).join('') + `</div>`;
+
+    document.getElementById('ownerTabRecent').innerHTML = todayBreakdownHtml + recentLogsHtml;
+  }
+
+  openPayModal(custIdx, orIdx) {
+    const c = this.customers[custIdx];
+    if (!c) return;
+    const isPayAll = orIdx === -1;
+    const targetOr = isPayAll ? "ALL" : c.orList[orIdx].orNo;
+    const payAmt = isPayAll ? c.totalBalance : c.orList[orIdx].orTotal;
+    const isClearingAccount = isPayAll || c.orList.length === 1;
+
+    this.pendingCustomer = { customerObj: c, targetOr, payAmt, isClearingAccount };
+    document.getElementById('markPaidLabel').innerText = isPayAll
+      ? `Mark ALL ORs for ${c.customer} (${formatPeso(payAmt)}) as PAID?`
+      : `Mark OR ${targetOr} for ${c.customer} (${formatPeso(payAmt)}) as PAID?`;
+    document.getElementById('markPaidModal').style.display = 'flex';
+  }
+
+  closeMarkPaidModal() {
+    document.getElementById('markPaidModal').style.display = 'none';
+    this.pendingCustomer = null;
+  }
+
+  async confirmMarkPaid() {
+    if (!this.pendingCustomer) return;
+    const { customerObj, targetOr, payAmt, isClearingAccount } = this.pendingCustomer;
+    const btn = document.getElementById('confirmMarkPaidBtn');
+    btn.disabled = true;
+    btn.innerText = "Saving...";
+
+    try {
+      await callApi('processUtangPaymentFromGui', {
+        clientId: this.app.clientId,
+        ownerPin: this.activeOwnerPin,
+        customerName: customerObj.customer,
+        targetOrNo: targetOr
+      });
+      btn.disabled = false;
+      btn.innerText = "Yes, Mark Paid";
+      this.closeMarkPaidModal();
+      if (isClearingAccount) {
+        this.showClearanceSummary(customerObj, payAmt);
+      }
+      this.refresh();
+    } catch (err) {
+      btn.disabled = false;
+      btn.innerText = "Yes, Mark Paid";
+      this.closeMarkPaidModal();
+      this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
+    }
+  }
+
+  showClearanceSummary(c, finalPaidAmount) {
+    const todayStr = new Date().toLocaleDateString('en-CA');
+    const allOrs = [...(c.paidTodayList || []), ...(c.orList || [])];
+    const grandSettled = allOrs.reduce((sum, g) => sum + Number(g.orTotal || 0), 0);
+
+    this.lastClearancePayload = {
+      receiptNo: "UTANG-CLEARANCE",
+      date: todayStr,
+      paymentType: "UTANG SETTLED",
+      remarks: c.customer,
+      items: allOrs.map(g => ({
+        name: `OR: ${g.orNo} (${g.date})`,
+        qty: 1,
+        unit: "OR",
+        price: Number(g.orTotal || 0)
+      })),
+      grandTotal: grandSettled
+    };
+
+    document.getElementById('utangSumMeta').innerHTML =
+      `<strong>Customer:</strong> ${c.customer}<br>` +
+      `<strong>Date Cleared:</strong> ${todayStr}<br>` +
+      `<strong>Final Payment:</strong> ${formatPeso(finalPaidAmount)}`;
+
+    const itemsSection =
+      `<div style="font-weight:bold; font-size:10px; color:#475569; margin-bottom:4px;">ORs &amp; ITEMS SETTLED:</div>` +
+      allOrs.map(g => `
+        <div style="margin-bottom:6px;">
+          <strong>OR: ${g.orNo}</strong> (${g.date}) — <strong>${formatPeso(g.orTotal)}</strong><br>
+          ${g.items.map(it => `<div style="padding-left:8px;">• ${it}</div>`).join('')}
+        </div>
+      `).join('');
+
+    document.getElementById('utangSumItems').innerHTML = itemsSection;
+    document.getElementById('utangSumTotal').innerText = formatPeso(grandSettled);
+    document.getElementById('utangSummaryModal').style.display = 'flex';
+  }
+
+  printClearance() {
+    if (this.lastClearancePayload && this.app.receipt) {
+      this.app.receipt.printViaBridge(this.lastClearancePayload);
+    }
+  }
 }
