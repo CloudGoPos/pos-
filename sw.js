@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cloudgo-pos-v2';
+const CACHE_NAME = 'cloudgo-pos-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -27,13 +27,15 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (url.origin === location.origin) {
     e.respondWith(
-      fetch(e.request)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(url.pathname, copy));
-          return res;
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(url.pathname).then((cached) => {
+          const networkFetch = fetch(e.request).then((res) => {
+            cache.put(url.pathname, res.clone());
+            return res;
+          }).catch(() => cached);
+          return cached || networkFetch;
         })
-        .catch(() => caches.match(url.pathname))
+      )
     );
   }
 });
