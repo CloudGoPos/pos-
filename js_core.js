@@ -465,7 +465,7 @@ class OfflineSyncManager {
   }
 
 
-  async syncAll(isAuto = false) {
+  async syncAll(isAuto = false, isLiveCheckout = false) {
     if (this.isSyncing || !navigator.onLine) return;
     let queue = this.getQueue();
     if (queue.length === 0) {
@@ -499,10 +499,15 @@ class OfflineSyncManager {
 
     if (syncedCount > 0 && typeof posApp !== 'undefined') {
       this.closeModal();
-      posApp.showStatus(`✅ Synced ${syncedCount} offline receipt(s) to Google Sheets!`, "#d1fae5", "#065f46");
+      const msg = (isLiveCheckout && syncedCount === 1)
+        ? "✅ Sale saved!"
+        : `✅ Synced ${syncedCount} offline receipt(s) to Google Sheets!`;
+      posApp.showStatus(msg, "#d1fae5", "#065f46");
+    } else if (!isAuto && queue.length > 0 && typeof posApp !== 'undefined') {
+      posApp.showStatus("⚠️ Still offline or weak signal. Will retry automatically.", "#fef3c7", "#92400e");
     }
-
   }
+
 
     openModal() {
     const q = this.getQueue();
