@@ -29,10 +29,15 @@ class PosApp {
     this.returnMgr = new ReturnManager(this);
     this.ownerMgr = new OwnerDashboardManager(this);
     this.auth = new PinAuth(this.clientId, (items) => this.loadCatalog(items));
+    this.offlineSync = new OfflineSyncManager(this.clientId);
+
   }
 
   async start() {
     this.setTodayDate();
+    this.offlineSync.updateBadge();
+    this.offlineSync.syncAll(true);
+
     if (!this.clientId) {
       this.auth.setStoreValidity(false);
       return;
@@ -303,40 +308,37 @@ class PosApp {
     this.updateSubmitState();
   }
 
-  async submit() {
-    if (this.cart.length === 0) return;
-    if (!this.elDate.value) {
-      this.showStatus("Please select a date.", "#fee2e2", "#b91c1c");
-      return;
-    }
-
-    const grandTotal = this.cart.reduce((sum, it) => sum + (it.qty * it.price), 0);
-    const payload = {
-      clientId: this.clientId,
-      pin: this.auth.activePin,
-      receiptNo: this.receipt.generateOrNumber(),
-      date: this.elDate.value,
-      paymentType: this.elPayment.value,
-      remarks: this.elRemarks.value.trim(),
-      items: [...this.cart],
-      grandTotal: grandTotal
-    };
-
-    this.receipt.recordAndShow(payload);
-    this.resetForm(false);
-
-    try {
-      const res = await callApi('saveSales', payload);
-      this.showStatus(res, "#d1fae5", "#065f46");
-    } catch (err) {
-      if (err.message && err.message.toLowerCase().includes("unauthorized")) {
-        this.showStatus(err.message, "#fee2e2", "#b91c1c");
-        setTimeout(() => this.auth.lock(), 2000);
-      } else {
-        this.showStatus("CHECKOUT FAILED: " + err.message, "#fee2e2", "#b91c1c");
-      }
-    }
+async submit() {
+  if (this.cart.length === 0) return;
+  if (!this.elDate.value) {
+    this.showStatus("Please select a date.", "#fee2e2", "#b91c1c");
+    return;
   }
+
+  const grandTotal = this.cart.reduce((sum, it) => sum + (it.qty * it.price), 0);
+  const payload = {
+    clientId: this.clientId,
+    pin: this.auth.activePin,
+    receiptNo: this.receipt.generateOrNumber(),
+    date: this.elDate.value,
+    paymentType: this.elPayment.value,
+    remarks: this.elRemarks.value.trim(),
+    items: [...this.cart],
+    grandTotal: grandTotal
+  };
+
+  this.offlineSync.enqueue(payload);
+  this.receipt.recordAndShow(payload);
+  this.resetForm(false);
+
+  if (!navigator.onLine) {
+    this.showStatus("📴 Saved offline! Will auto-sync once internet returns.", "#fef3c7", "#92400e");
+    return;
+  }
+
+  this.offlineSync.syncAll(true);
+}
+
 
   showStatus(text, bg, color) {
     if (this.statusTimer) clearTimeout(this.statusTimer);
@@ -347,6 +349,14 @@ class PosApp {
     this.statusTimer = setTimeout(() => { this.elStatus.style.display = "none"; }, 5000);
   }
 }
+
+window.addEventListener('beforeunload', (e) => {
+  if (posApp && posApp.offlineSync && posApp.offlineSync.getQueue().length > 0) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
+
 
 const posApp = new PosApp();
 window.onload = () => posApp.start();
