@@ -374,8 +374,24 @@
         <button type="button" class="cart-del" onclick="posApp.fuelMgr.closePumpModal()">✕</button>
       </div>
 
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px;">
+        <div>
+          <label for="pumpSelectNo">Pump #</label>
+          <select id="pumpSelectNo" onchange="posApp.fuelMgr.onPumpSelectionChange()">
+            <option value="Pump 1">Pump 1</option>
+            <option value="Pump 2">Pump 2</option>
+            <option value="Pump 3">Pump 3</option>
+            <option value="Pump 4">Pump 4</option>
+          </select>
+        </div>
+        <div>
+          <label for="pumpSelectGrade">Fuel Variant</label>
+          <select id="pumpSelectGrade" onchange="posApp.fuelMgr.onPumpSelectionChange()"></select>
+        </div>
+      </div>
+
       <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px; margin-bottom:10px; display:flex; justify-content:space-between; font-size:12px;">
-        <div>POS Sold Today:<br><strong id="pumpPosLitersDisp" style="color:#0284c7; font-size:14px;">0.00 L</strong></div>
+        <div>POS Sold (Variant):<br><strong id="pumpPosLitersDisp" style="color:#0284c7; font-size:14px;">0.00 L</strong></div>
         <div>Meter Dispensed:<br><strong id="pumpDispensedDisp" style="color:#0f172a; font-size:14px;">0.00 L</strong></div>
         <div style="text-align:right;">Variance:<br><strong id="pumpVarianceDisp" style="font-size:14px;">0.00 L</strong></div>
       </div>
@@ -399,10 +415,9 @@
       <button type="button" id="btnSavePumpShift" class="btn-save" style="width:100%; padding:10px; font-size:13px; margin-bottom:12px;" disabled onclick="posApp.fuelMgr.savePumpShift()">Save Shift Reading</button>
 
       <div style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase; margin-bottom:6px;">📋 Recent Shift Readings</div>
-      <div id="pumpRecentLogs" class="return-list" style="max-height:160px;"></div>
+      <div id="pumpRecentLogs" class="return-list" style="max-height:150px;"></div>
     </div>
   </div>
-
 
 
   <!-- Modular Frontend Scripts -->
