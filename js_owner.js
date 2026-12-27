@@ -151,6 +151,8 @@ class OwnerDashboardManager {
     this.activeOwnerPin = "";
     this.customers = [];
     this.paidCustomers = [];
+    this.recentTx = [];
+    this.groupedRecentTx = [];
     this.activeUtangSubTab = 'unpaid';
     this.pendingCustomer = null;
     this.lastClearancePayload = null;
@@ -303,6 +305,7 @@ class OwnerDashboardManager {
     render(d) {
     this.customers = d.consolidatedCustomers || [];
     this.paidCustomers = d.paidCustomers || [];
+    this.recentTx = d.recentTx || [];
     const margin = d.totalSales > 0 ? ((d.totalProfit / d.totalSales) * 100).toFixed(1) + '%' : '0.0%';
     const mLabel = d.monthLabel || 'Current Month';
 
@@ -512,12 +515,43 @@ class OwnerDashboardManager {
       </div>
     `;
 
-    const recentLogsHtml = d.recentTx.length === 0 ?
+    // I-group ang Latest Transaction Logs per OR Number
+    const orGroupMap = {};
+    const groupedList = [];
+    (d.recentTx || []).forEach((t, idx) => {
+      const orNo = String(t.orNo || '').trim();
+      const hasValidOr = orNo && orNo !== 'N/A' && orNo !== 'No OR';
+      const groupKey = hasValidOr ? orNo : `NO_OR_${idx}`;
+
+      if (!orGroupMap[groupKey]) {
+        orGroupMap[groupKey] = {
+          orNo: hasValidOr ? orNo : 'No OR',
+          date: t.date || '',
+          payment: String(t.payment || 'Cash').trim(),
+          remarks: t.remarks || 'Walk-in',
+          totalSales: 0,
+          totalProfit: 0,
+          items: []
+        };
+        groupedList.push(orGroupMap[groupKey]);
+      }
+
+      orGroupMap[groupKey].totalSales += Number(t.total || 0);
+      orGroupMap[groupKey].totalProfit += Number(t.profit || 0);
+      orGroupMap[groupKey].items.unshift({
+        name: t.name || 'Item',
+        qty: Number(t.qty || 0),
+        unit: t.unit || 'pcs',
+        total: Number(t.total || 0)
+      });
+    });
+    this.groupedRecentTx = groupedList;
+
+    const recentLogsHtml = this.groupedRecentTx.length === 0 ?
       '<p style="font-size:12px; color:#94a3b8; text-align:center; padding:16px;">No recent transactions.</p>' :
-      `<div style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase; margin-bottom:8px;">🧾 Latest Transaction Logs</div>` +
-      `<div style="background:#fff; padding:4px 12px; border-radius:8px; border:1px solid #e2e8f0;">` +
-      d.recentTx.map(t => {
-        const pay = String(t.payment || '').trim();
+      `<div style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase; margin-bottom:8px;">🧾 Latest Transaction Logs (Per OR)</div>` +
+      this.groupedRecentTx.map((g, gIdx) => {
+        const pay = g.payment;
         let payStyle = 'background:#f1f5f9; color:#334155;';
         if (pay === 'Utang') {
           payStyle = 'background:#fee2e2; color:#dc2626;';
@@ -527,22 +561,38 @@ class OwnerDashboardManager {
           payStyle = 'background:#dbeafe; color:#1d4ed8;';
         }
 
+        const itemsHtml = g.items.map(it =>
+          `<div style="display:flex; justify-content:space-between; gap:8px; padding:2px 0;">
+            <span>• ${it.name} <span style="color:#64748b;">(${it.qty} ${it.unit})</span></span>
+            <span style="color:#334155; font-weight:bold;">${formatPeso(it.total)}</span>
+          </div>`
+        ).join('');
+
         return `
-          <div class="ret-item">
-            <div>
-              <strong>${t.name}</strong> (${t.qty} ${t.unit})
-              <span style="${payStyle} padding:2px 7px; border-radius:4px; font-size:10px; font-weight:bold; margin-left:4px; display:inline-block;">${pay}</span><br>
-              <small style="color:#64748b;">${t.date} • ${t.remarks} • ${t.orNo}</small>
+          <div style="background:#fff; padding:12px; border-radius:8px; border:1px solid #e2e8f0; margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:8px;">
+              <div>
+                <strong style="font-size:13px; color:#0f172a;">${g.orNo}</strong>
+                <span style="${payStyle} padding:2px 7px; border-radius:4px; font-size:10px; font-weight:bold; margin-left:4px; display:inline-block;">${pay}</span><br>
+                <small style="color:#64748b;">${g.date} • ${g.remarks}</small>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                <div style="text-align:right;">
+                  <strong style="font-size:14px; color:#0f172a;">${formatPeso(g.totalSales)}</strong><br>
+                  <small style="color:#059669;">Profit: ${formatPeso(g.totalProfit)}</small>
+                </div>
+                <button type="button" class="btn-add" style="padding:6px 9px; font-size:11px;" onclick="posApp.ownerMgr.reprintOrGroup(${gIdx})" title="Reprint Receipt">🖨️</button>
+              </div>
             </div>
-            <div style="text-align:right; flex-shrink:0;">
-              <strong>${formatPeso(t.total)}</strong><br>
-              <small style="color:#059669;">Profit: ${formatPeso(t.profit)}</small>
+            <div style="background:#f8fafc; padding:6px 10px; border-radius:6px; border:1px solid #e2e8f0; font-size:12px; color:#475569;">
+              ${itemsHtml}
             </div>
           </div>
         `;
-      }).join('') + `</div>`;
+      }).join('');
 
     document.getElementById('ownerTabRecent').innerHTML = todayBreakdownHtml + recentLogsHtml;
+
   }
 
   openPayModal(custIdx, orIdx) {
@@ -678,5 +728,34 @@ class OwnerDashboardManager {
       this.app.receipt.printViaBridge(this.lastClearancePayload);
     }
   }
+
+  reprintOrGroup(gIdx) {
+    const grp = this.groupedRecentTx[gIdx];
+    if (!grp || !this.app.receipt) return;
+
+    const items = grp.items.map(it => {
+      const unitPrice = it.qty > 0 ? (it.total / it.qty) : it.total;
+      return {
+        name: it.name,
+        qty: it.qty,
+        unit: it.unit,
+        price: unitPrice
+      };
+    });
+
+    const payload = {
+      receiptNo: grp.orNo,
+      date: grp.date,
+      paymentType: `${grp.payment} (REPRINT)`,
+      remarks: grp.remarks,
+      items: items,
+      grandTotal: grp.totalSales
+    };
+
+    this.app.receipt.modal.style.zIndex = '1020';
+    this.app.receipt.open(payload);
+  }
+
+
 }
 
