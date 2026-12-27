@@ -159,6 +159,8 @@ class PosApp {
     this.resetEntryBox();
     this.renderCart();
     if (showToast) this.showStatus("Form and cart cleared.", "#e2e8f0", "#334155");
+     if (this.fuelMgr) this.fuelMgr.resetInputs();
+
   }
 
   onPaymentChange() {
