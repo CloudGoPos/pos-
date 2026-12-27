@@ -28,6 +28,7 @@ class PosApp {
     this.receipt = new ReceiptManager();
     this.returnMgr = new ReturnManager(this);
     this.ownerMgr = new OwnerDashboardManager(this);
+    this.fuelMgr = new FuelStationManager(this);
     this.auth = new PinAuth(this.clientId, (items) => this.loadCatalog(items));
     this.offlineSync = new OfflineSyncManager(this.clientId);
 
@@ -82,6 +83,7 @@ class PosApp {
     });
     this.receipt.setEnabled(boot.enableReceipt);
     this.ownerMgr.setEnabled(boot.enableOwnerGui);
+    this.fuelMgr.setEnabled(boot.businessType === 'Fuel');
     this.auth.btn.innerText = "Unlock POS";
     if (triggerAutoUnlock) {
       this.auth.setStoreValidity(boot.isValidClient);
@@ -124,10 +126,11 @@ class PosApp {
     this.masterMap = {};
     this.catalogList = items || [];
     this.catalogList.forEach(item => {
-      this.masterMap[item.name.toLowerCase()] = item;
+    this.masterMap[item.name.toLowerCase()] = item;
     });
     this.resetEntryBox();
     this.renderCart();
+    this.fuelMgr.loadCatalog(this.catalogList);  
   }
 
   resetEntryBox() {
