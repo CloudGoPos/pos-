@@ -458,7 +458,7 @@ class OfflineSyncManager {
       bar.style.display = 'block';
       bar.innerText = this.isSyncing
         ? `🔄 Syncing ${count} offline receipt(s)...`
-        : `🟡 ${count} offline receipt(s) waiting to sync — Tap to sync now`;
+        : `🟡 ${count} offline receipt(s) pending — Tap to view`;
     } else {
       bar.style.display = 'none';
     }
@@ -498,9 +498,41 @@ class OfflineSyncManager {
     this.updateBadge();
 
     if (syncedCount > 0 && typeof posApp !== 'undefined') {
+      this.closeModal();
       posApp.showStatus(`✅ Synced ${syncedCount} offline receipt(s) to Google Sheets!`, "#d1fae5", "#065f46");
-    } else if (!isAuto && queue.length > 0 && typeof posApp !== 'undefined') {
-      posApp.showStatus("⚠️ Still offline or weak signal. Will retry automatically.", "#fef3c7", "#92400e");
     }
+
   }
+
+    openModal() {
+    const q = this.getQueue();
+    const listEl = document.getElementById('offlineQueueList');
+    if (!listEl) return;
+
+    if (q.length === 0) {
+      listEl.innerHTML = '<p style="text-align:center; color:#059669; font-size:12px; padding:16px;">✅ All receipts are synced!</p>';
+    } else {
+      listEl.innerHTML = q.map(p => {
+        const itemsTxt = (p.items || []).map(it => `${it.qty} ${it.unit} ${it.name}`).join(', ');
+        return `
+          <div class="ret-item" style="flex-direction:column; align-items:flex-start; gap:3px;">
+            <div style="display:flex; justify-content:space-between; width:100%;">
+              <strong style="color:#0f172a;">${p.receiptNo}</strong>
+              <strong style="color:#059669;">${formatPeso(p.grandTotal)}</strong>
+            </div>
+            <small style="color:#64748b;">${p.date} • ${p.paymentType} • ${p.remarks || 'Walk-in'}</small>
+            <small style="color:#334155;">${itemsTxt}</small>
+          </div>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('offlineQueueModal').style.display = 'flex';
+  }
+
+  closeModal() {
+    const modal = document.getElementById('offlineQueueModal');
+    if (modal) modal.style.display = 'none';
+  }
+
 }
