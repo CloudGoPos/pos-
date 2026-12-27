@@ -153,6 +153,8 @@ class OwnerDashboardManager {
     this.paidCustomers = [];
     this.recentTx = [];
     this.groupedRecentTx = [];
+    this.products = [];
+    this.editingProductRow = 0;
     this.activeUtangSubTab = 'unpaid';
     this.pendingCustomer = null;
     this.lastClearancePayload = null;
@@ -260,6 +262,7 @@ class OwnerDashboardManager {
       overview: '🏠 Dashboard Overview',
       recent: '🧾 Recent Sales',
       utang: '📒 Utang Tracker',
+      products: '📦 Products & Pricing',
       guide: '📖 Owner & Cashier User Guide'
     };
     const titleEl = document.getElementById('ownerActiveTitle');
@@ -268,6 +271,9 @@ class OwnerDashboardManager {
     document.getElementById('ownerTabOverview').style.display = tabName === 'overview' ? 'block' : 'none';
     document.getElementById('ownerTabRecent').style.display = tabName === 'recent' ? 'block' : 'none';
     document.getElementById('ownerTabUtang').style.display = tabName === 'utang' ? 'block' : 'none';
+    const prodTab = document.getElementById('ownerTabProducts');
+    if (prodTab) prodTab.style.display = tabName === 'products' ? 'block' : 'none';
+
 
     const guideTab = document.getElementById('ownerTabGuide');
     if (guideTab) {
@@ -306,6 +312,7 @@ class OwnerDashboardManager {
     this.customers = d.consolidatedCustomers || [];
     this.paidCustomers = d.paidCustomers || [];
     this.recentTx = d.recentTx || [];
+    this.products = d.products || [];
     const margin = d.totalSales > 0 ? ((d.totalProfit / d.totalSales) * 100).toFixed(1) + '%' : '0.0%';
     const mLabel = d.monthLabel || 'Current Month';
 
@@ -592,6 +599,8 @@ class OwnerDashboardManager {
       }).join('');
 
     document.getElementById('ownerTabRecent').innerHTML = todayBreakdownHtml + recentLogsHtml;
+    this.renderProductsTab();
+
 
   }
 
@@ -755,6 +764,188 @@ class OwnerDashboardManager {
     this.app.receipt.modal.style.zIndex = '1020';
     this.app.receipt.open(payload);
   }
+
+  renderProductsTab() {
+  const container = document.getElementById('ownerTabProducts');
+  if (!container) return;
+
+  const isFuel = window.APP_CONFIG && window.APP_CONFIG.businessType === 'Fuel';
+  const defaultCat = isFuel ? 'Fuel' : 'General';
+  const defaultUnit = isFuel ? 'liter' : 'pcs';
+
+  const formHtml = `
+    <div style="background:#fff; padding:12px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <strong id="prodFormTitle" style="font-size:13px; color:#0f172a;">➕ Add New Product</strong>
+        <button type="button" id="btnCancelEditProd" style="display:none; background:#f1f5f9; color:#475569; border:none; padding:4px 8px; border-radius:4px; font-size:11px; cursor:pointer;" onclick="posApp.ownerMgr.resetProductForm()">Cancel Edit</button>
+      </div>
+
+      <div style="margin-bottom:8px;">
+        <label style="font-size:11px; color:#475569;">Item Name *</label>
+        <input type="text" id="prodNameInput" placeholder="${isFuel ? 'e.g. Unleaded / Diesel' : 'e.g. Semento (40kg)'}">
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+        <div>
+          <label style="font-size:11px; color:#475569;">Category</label>
+          <input type="text" id="prodCatInput" value="${defaultCat}" placeholder="e.g. Construction">
+        </div>
+        <div>
+          <label style="font-size:11px; color:#475569;">Unit</label>
+          <input type="text" id="prodUnitInput" value="${defaultUnit}" placeholder="pcs / sako / liter">
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+        <div>
+          <label style="font-size:11px; color:#475569;">Base Cost (₱)</label>
+          <input type="number" id="prodCostInput" step="any" min="0" placeholder="0.00">
+        </div>
+        <div>
+          <label style="font-size:11px; color:#475569;">Selling Price (₱) *</label>
+          <input type="number" id="prodPriceInput" step="any" min="0" placeholder="0.00">
+        </div>
+      </div>
+
+      <button type="button" id="btnSaveProd" class="btn-save" style="width:100%; padding:10px; font-size:13px;" onclick="posApp.ownerMgr.saveProduct()">💾 Save Product</button>
+    </div>
+  `;
+
+  const searchHtml = `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+      <span style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase;">📋 Product List (${this.products.length})</span>
+      <input type="text" id="prodSearchInput" placeholder="Search item..." style="width:150px; padding:5px 8px; font-size:12px;" oninput="posApp.ownerMgr.filterProductsList()">
+    </div>
+    <div id="prodListContainer"></div>
+  `;
+
+  container.innerHTML = formHtml + searchHtml;
+  this.filterProductsList();
+}
+
+filterProductsList() {
+  const listEl = document.getElementById('prodListContainer');
+  if (!listEl) return;
+
+  const q = String((document.getElementById('prodSearchInput') || {}).value || '').trim().toLowerCase();
+  const filtered = q
+    ? this.products.filter(p => p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q))
+    : this.products;
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = '<p style="font-size:12px; color:#94a3b8; text-align:center; padding:16px; background:#fff; border-radius:8px; border:1px solid #e2e8f0;">No products found.</p>';
+    return;
+  }
+
+  listEl.innerHTML = `<div style="background:#fff; padding:4px 12px; border-radius:8px; border:1px solid #e2e8f0;">` +
+    filtered.map(p => {
+      const origIdx = this.products.indexOf(p);
+      const profit = p.price - p.cost;
+      return `
+        <div class="ret-item">
+          <div>
+            <strong>${p.name}</strong> <small style="color:#64748b;">(${p.category} • ${p.unit})</small><br>
+            <small style="color:#475569;">Cost: ${formatPeso(p.cost)} • Sell: <strong style="color:#0f172a;">${formatPeso(p.price)}</strong> • <span style="color:#059669;">Profit: ${formatPeso(profit)}</span></small>
+          </div>
+          <div style="display:flex; gap:6px; flex-shrink:0;">
+            <button type="button" class="btn-add" style="padding:5px 8px; font-size:11px;" onclick="posApp.ownerMgr.editProduct(${origIdx})">✏️ Edit</button>
+            <button type="button" class="btn-void-item" style="padding:5px 8px; font-size:11px;" onclick="posApp.ownerMgr.deleteProduct(${origIdx}, this)">🗑️</button>
+          </div>
+        </div>
+      `;
+    }).join('') + `</div>`;
+}
+
+editProduct(idx) {
+  const p = this.products[idx];
+  if (!p) return;
+  this.editingProductRow = p.rowNum;
+  document.getElementById('prodFormTitle').innerText = `✏️ Editing: ${p.name}`;
+  document.getElementById('btnCancelEditProd').style.display = 'inline-block';
+  document.getElementById('prodNameInput').value = p.name;
+  document.getElementById('prodCatInput').value = p.category;
+  document.getElementById('prodUnitInput').value = p.unit;
+  document.getElementById('prodCostInput').value = p.cost;
+  document.getElementById('prodPriceInput').value = p.price;
+  document.getElementById('btnSaveProd').innerText = '💾 Update Product';
+  document.getElementById('ownerBody').scrollTop = 0;
+}
+
+resetProductForm() {
+  const isFuel = window.APP_CONFIG && window.APP_CONFIG.businessType === 'Fuel';
+  this.editingProductRow = 0;
+  document.getElementById('prodFormTitle').innerText = '➕ Add New Product';
+  document.getElementById('btnCancelEditProd').style.display = 'none';
+  document.getElementById('prodNameInput').value = '';
+  document.getElementById('prodCatInput').value = isFuel ? 'Fuel' : 'General';
+  document.getElementById('prodUnitInput').value = isFuel ? 'liter' : 'pcs';
+  document.getElementById('prodCostInput').value = '';
+  document.getElementById('prodPriceInput').value = '';
+  document.getElementById('btnSaveProd').innerText = '💾 Save Product';
+}
+
+async saveProduct() {
+  const name = document.getElementById('prodNameInput').value.trim();
+  const category = document.getElementById('prodCatInput').value.trim() || 'General';
+  const unit = document.getElementById('prodUnitInput').value.trim() || 'pcs';
+  const cost = parseFloat(document.getElementById('prodCostInput').value) || 0;
+  const price = parseFloat(document.getElementById('prodPriceInput').value);
+
+  if (!name || isNaN(price) || price < 0) {
+    this.app.showStatus("⚠️ Please enter valid item name and selling price.", "#fef3c7", "#92400e");
+    return;
+  }
+
+  const btn = document.getElementById('btnSaveProd');
+  btn.disabled = true;
+  btn.innerText = "Saving...";
+
+  try {
+    const res = await callApi('saveStoreProduct', {
+      clientId: this.app.clientId,
+      ownerPin: this.activeOwnerPin,
+      rowNum: this.editingProductRow,
+      name, category, unit, cost, price
+    });
+
+    btn.disabled = false;
+    this.resetProductForm();
+    if (res && res.items) {
+      localStorage.setItem('pos_offline_cat_' + this.app.clientId, JSON.stringify(res.items));
+      this.app.loadCatalog(res.items);
+    }
+    this.app.showStatus(res.message || "✅ Product saved!", "#d1fae5", "#065f46");
+    this.refresh();
+  } catch (err) {
+    btn.disabled = false;
+    btn.innerText = this.editingProductRow ? '💾 Update Product' : '💾 Save Product';
+    this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
+  }
+}
+
+async deleteProduct(idx, btnEl) {
+  const p = this.products[idx];
+  if (!p || !confirm(`Delete "${p.name}" from your product list?`)) return;
+
+  if (btnEl) btnEl.disabled = true;
+  try {
+    const res = await callApi('deleteStoreProduct', {
+      clientId: this.app.clientId,
+      ownerPin: this.activeOwnerPin,
+      rowNum: p.rowNum
+    });
+
+    if (res && res.items) {
+      localStorage.setItem('pos_offline_cat_' + this.app.clientId, JSON.stringify(res.items));
+      this.app.loadCatalog(res.items);
+    }
+    this.app.showStatus(res.message || "🗑️ Deleted!", "#d1fae5", "#065f46");
+    this.refresh();
+  } catch (err) {
+    if (btnEl) btnEl.disabled = false;
+    this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
+  }
+}
 
 
 }
