@@ -5,6 +5,7 @@ const ASSETS = [
   './styles.css',
   './js_core.js',
   './js_owner.js',
+  './js_fuel.js',
   './js_pos.js'
 ];
 
