@@ -91,7 +91,6 @@ class FuelStationManager {
     this.onPesoInput();
   }
 
-
   onPesoInput() {
     const grade = this.fuelItems[this.selectedIdx];
     const pesoEl = document.getElementById('fuelPesoInput');
@@ -99,9 +98,10 @@ class FuelStationManager {
     if (!grade || !pesoEl || !literEl) return;
 
     const peso = parseFloat(pesoEl.value) || 0;
-    const liters = grade.price > 0 ? Math.round((peso / grade.price) * 1000) / 1000 : 0;
-    literEl.value = peso > 0 ? liters : '';
-    this.updateCalcPreview();
+    // I-display sa input box ang 3 decimals, pero i-save ang exact 6 decimals para eksakto sa ₱500.00
+    this.exactLiters = grade.price > 0 ? Math.round((peso / grade.price) * 1000000) / 1000000 : 0;
+    literEl.value = peso > 0 ? (Math.round(this.exactLiters * 1000) / 1000) : '';
+    this.updateCalcPreview(peso);
   }
 
   onLiterInput() {
@@ -111,12 +111,13 @@ class FuelStationManager {
     if (!grade || !pesoEl || !literEl) return;
 
     const liters = parseFloat(literEl.value) || 0;
+    this.exactLiters = liters;
     const peso = Math.round((liters * grade.price) * 100) / 100;
     pesoEl.value = liters > 0 ? peso : '';
-    this.updateCalcPreview();
+    this.updateCalcPreview(peso);
   }
-  
-  updateCalcPreview() {
+
+  updateCalcPreview(overridePeso = null) {
     const grade = this.fuelItems[this.selectedIdx];
     const literEl = document.getElementById('fuelLiterInput');
     const subEl = document.getElementById('fuelEntrySubtotal');
@@ -124,7 +125,7 @@ class FuelStationManager {
     if (!grade || !literEl || !subEl || !addBtn) return;
 
     const liters = parseFloat(literEl.value) || 0;
-    const total = liters * grade.price;
+    const total = overridePeso !== null ? overridePeso : (liters * grade.price);
     subEl.innerText = formatPeso(total);
     addBtn.disabled = !(liters > 0 && this.app.auth.activePin);
 
@@ -134,14 +135,13 @@ class FuelStationManager {
     }
   }
 
-
   addFuelToCart() {
     const grade = this.fuelItems[this.selectedIdx];
     const literEl = document.getElementById('fuelLiterInput');
-    const pesoEl = document.getElementById('fuelPesoInput');
     if (!grade || !literEl) return;
 
-    const qty = parseFloat(literEl.value) || 0;
+    const dispQty = parseFloat(literEl.value) || 0;
+    const qty = this.exactLiters > 0 ? this.exactLiters : dispQty;
     if (qty <= 0) return;
 
     this.app.cart.push({
@@ -153,11 +153,11 @@ class FuelStationManager {
       price: grade.price
     });
 
-    if (pesoEl) pesoEl.value = '';
-    if (literEl) literEl.value = '';
-    this.updateCalcPreview();
+    this.resetInputs();
     this.app.renderCart();
   }
+
+ 
 
     resetInputs() {
     const pesoEl = document.getElementById('fuelPesoInput');
