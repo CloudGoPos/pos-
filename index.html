@@ -32,10 +32,12 @@
       </div>
 
       <div class="header-btns">
+        <button type="button" id="btnPumpHeader" class="btn-owner-top" style="display:none; background:#fef3c7; color:#92400e; border:1px solid #f59e0b;" onclick="posApp.fuelMgr.openPumpModal()">⛽ Pump</button>
         <button type="button" class="btn-lock-top" onclick="posApp.auth.lock()">🔒 Lock</button>
         <button type="button" class="btn-return-top" onclick="posApp.returnMgr.open()">↩️ Return / Void</button>
         <button type="button" class="btn-owner-top" onclick="posApp.ownerMgr.promptPin()">📊 Owner</button>
       </div>
+
     </div>
 
     <div class="body">
@@ -61,41 +63,85 @@
         </div>
       </div>
 
-      <!-- Item Entry Box -->
-      <div class="sec-head">
-        <strong style="font-size:14px; color:#0f172a;">🛒 Add Item to Cart</strong>
-      </div>
-
-      <div class="item-row">
-        <div class="item-grid">
-          <div class="search-wrap">
-            <label for="entryName">Search Item Name</label>
-            <input type="text" id="entryName" autocomplete="off" placeholder="Type item name or category..."
-              oninput="posApp.onEntryInput(false)"
-              onfocus="posApp.showSearchDropdown()"
-              onblur="posApp.onEntryBlur()">
-            <div id="searchDropdown" class="search-dropdown"></div>
-            <div id="entryInvalidHint" class="invalid-hint">⚠️ Please select a valid item from the list.</div>
-          </div>
-          <div>
-            <label for="entryQty">Qty</label>
-            <input type="number" id="entryQty" value="1" min="0.01" step="any" oninput="posApp.updateEntryPreview()">
-          </div>
-          <div>
-            <label for="entryUnit">Unit</label>
-            <input type="text" id="entryUnit" value="pcs">
-          </div>
-          <div>
-            <label for="entryPrice">Price (₱)</label>
-            <input type="number" id="entryPrice" value="0" min="0" step="any" oninput="posApp.updateEntryPreview()">
-          </div>
+      <!-- FUEL STATION MODE UI (Auto-shown when Business Type = Fuel) -->
+      <div id="fuelStationBox" style="display:none;">
+        <div class="sec-head">
+          <strong style="font-size:14px; color:#0f172a;">⛽ Select Fuel Grade</strong>
         </div>
 
-        <div class="item-foot">
-          <span>Item Subtotal: <strong id="entrySubtotal" style="color:#059669;">₱0.00</strong></span>
-          <button type="button" id="addToCartBtn" class="btn-add-inline" onclick="posApp.addToCart()" disabled>+ Add to Cart</button>
+        <div class="item-row">
+          <div id="fuelGradeGrid" class="fuel-grade-grid"></div>
+
+          <label style="margin-bottom:6px; display:block;">⚡ Quick Peso Presets</label>
+          <div class="fuel-preset-grid">
+            <button type="button" class="fuel-preset-btn" onclick="posApp.fuelMgr.setPresetPeso(50)">₱50</button>
+            <button type="button" class="fuel-preset-btn" onclick="posApp.fuelMgr.setPresetPeso(100)">₱100</button>
+            <button type="button" class="fuel-preset-btn" onclick="posApp.fuelMgr.setPresetPeso(200)">₱200</button>
+            <button type="button" class="fuel-preset-btn" onclick="posApp.fuelMgr.setPresetPeso(500)">₱500</button>
+            <button type="button" class="fuel-preset-btn" onclick="posApp.fuelMgr.setPresetPeso(1000)">₱1,000</button>
+          </div>
+
+          <div class="grid-2" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+            <div>
+              <label for="fuelPesoInput">Amount in Peso (₱)</label>
+              <input type="number" id="fuelPesoInput" step="any" min="0" placeholder="e.g. 100" oninput="posApp.fuelMgr.onPesoInput()">
+            </div>
+            <div>
+              <label for="fuelLiterInput">Volume (Liters)</label>
+              <input type="number" id="fuelLiterInput" step="any" min="0" placeholder="e.g. 1.538" oninput="posApp.fuelMgr.onLiterInput()">
+            </div>
+          </div>
+
+          <div id="fuelAddonsWrap" style="display:none; margin-bottom:10px;">
+            <label style="margin-bottom:5px; display:block;">🛢️ Quick Add-ons (2T / Engine Oil)</label>
+            <div id="fuelAddonChips" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+          </div>
+
+          <div class="item-foot">
+            <span>Fuel Subtotal: <strong id="fuelEntrySubtotal" style="color:#059669;">₱0.00</strong></span>
+            <button type="button" id="fuelAddCartBtn" class="btn-add-inline" disabled onclick="posApp.fuelMgr.addFuelToCart()">+ Add Fuel</button>
+          </div>
         </div>
       </div>
+
+      <!-- RETAIL / HARDWARE MODE UI (Default) -->
+      <div id="retailEntryBox">
+        <div class="sec-head">
+          <strong style="font-size:14px; color:#0f172a;">🛒 Add Item to Cart</strong>
+        </div>
+
+        <div class="item-row">
+          <div class="item-grid">
+            <div class="search-wrap">
+              <label for="entryName">Search Item Name</label>
+              <input type="text" id="entryName" autocomplete="off" placeholder="Type item name or category..."
+                oninput="posApp.onEntryInput(false)"
+                onfocus="posApp.showSearchDropdown()"
+                onblur="posApp.onEntryBlur()">
+              <div id="searchDropdown" class="search-dropdown"></div>
+              <div id="entryInvalidHint" class="invalid-hint">⚠️ Please select a valid item from the list.</div>
+            </div>
+            <div>
+              <label for="entryQty">Qty</label>
+              <input type="number" id="entryQty" value="1" min="0.01" step="any" oninput="posApp.updateEntryPreview()">
+            </div>
+            <div>
+              <label for="entryUnit">Unit</label>
+              <input type="text" id="entryUnit" value="pcs">
+            </div>
+            <div>
+              <label for="entryPrice">Price (₱)</label>
+              <input type="number" id="entryPrice" value="0" min="0" step="any" oninput="posApp.updateEntryPreview()">
+            </div>
+          </div>
+
+          <div class="item-foot">
+            <span>Item Subtotal: <strong id="entrySubtotal" style="color:#059669;">₱0.00</strong></span>
+            <button type="button" id="addToCartBtn" class="btn-add-inline" onclick="posApp.addToCart()" disabled>+ Add to Cart</button>
+          </div>
+        </div>
+      </div>
+
 
       <!-- Cart List -->
       <div class="cart-box">
