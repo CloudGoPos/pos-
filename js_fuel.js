@@ -86,9 +86,11 @@ class FuelStationManager {
   setPresetPeso(amount) {
     const pesoEl = document.getElementById('fuelPesoInput');
     if (!pesoEl) return;
-    pesoEl.value = amount;
+    const current = parseFloat(pesoEl.value) || 0;
+    pesoEl.value = current + Number(amount || 0);
     this.onPesoInput();
   }
+
 
   onPesoInput() {
     const grade = this.fuelItems[this.selectedIdx];
