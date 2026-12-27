@@ -84,6 +84,9 @@ class PosApp {
     this.receipt.setEnabled(boot.enableReceipt);
     this.ownerMgr.setEnabled(boot.enableOwnerGui);
     this.fuelMgr.setEnabled(boot.businessType === 'Fuel');
+        if (this.catalogList.length > 0) {
+      this.fuelMgr.loadCatalog(this.catalogList);
+    }
     this.auth.btn.innerText = "Unlock POS";
     if (triggerAutoUnlock) {
       this.auth.setStoreValidity(boot.isValidClient);
