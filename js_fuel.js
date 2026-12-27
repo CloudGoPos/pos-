@@ -189,11 +189,17 @@ class FuelStationManager {
     this.app.showStatus(`Added 1 ${item.name}`, "#d1fae5", "#065f46");
   }
 
-  async openPumpModal() {
+    async openPumpModal() {
     if (!this.app.auth.activePin) return;
     const modal = document.getElementById('pumpMeterModal');
     const logsEl = document.getElementById('pumpRecentLogs');
-    if (!modal) return;
+    const gradeSel = document.getElementById('pumpSelectGrade');
+    if (!modal || !gradeSel) return;
+
+    // I-populate ang Fuel Variants mula sa catalog (Unleaded, Premium, Diesel, etc.)
+    gradeSel.innerHTML = this.fuelItems.length > 0
+      ? this.fuelItems.map(it => `<option value="${it.name}">${it.name}</option>`).join('')
+      : '<option value="Unleaded">Unleaded</option>';
 
     modal.style.display = 'flex';
     logsEl.innerHTML = '<p style="text-align:center; font-size:12px; color:#64748b; padding:12px;">Loading pump data...</p>';
@@ -204,12 +210,11 @@ class FuelStationManager {
         pin: this.app.auth.activePin
       });
 
-      this.posLitersToday = Number(data.posLitersToday || 0);
-      document.getElementById('pumpPosLitersDisp').innerText = this.posLitersToday.toFixed(2) + ' L';
-      document.getElementById('pumpOpeningInput').value = data.lastClosing || '';
+      this.posLitersByGrade = data.posLitersByGrade || {};
+      this.lastClosingMap = data.lastClosingMap || {};
       document.getElementById('pumpClosingInput').value = '';
       document.getElementById('pumpNotesInput').value = '';
-      this.calcPumpPreview();
+      this.onPumpSelectionChange();
 
       if (!data.recentLogs || data.recentLogs.length === 0) {
         logsEl.innerHTML = '<p style="text-align:center; font-size:12px; color:#94a3b8; padding:10px;">No shift readings recorded yet.</p>';
@@ -220,8 +225,8 @@ class FuelStationManager {
           return `
             <div class="ret-item" style="font-size:12px;">
               <div>
-                <strong>${r.date}</strong> • <small style="color:#64748b;">${r.notes || 'Shift'}</small><br>
-                <small>Meter: ${r.opening} → ${r.closing} (<strong>${r.meterLiters} L</strong>)</small>
+                <strong>${r.pumpNo} • ${r.grade}</strong> <small style="color:#64748b;">(${r.date})</small><br>
+                <small>Meter: ${r.opening} → ${r.closing} (<strong>${r.meterLiters} L</strong>) • ${r.notes || 'Shift'}</small>
               </div>
               <div style="text-align:right;">
                 <span>POS: <strong>${r.posLiters} L</strong></span><br>
@@ -234,6 +239,19 @@ class FuelStationManager {
     } catch (err) {
       logsEl.innerHTML = `<p style="color:#dc2626; font-size:12px; text-align:center;">${err.message}</p>`;
     }
+  }
+
+  onPumpSelectionChange() {
+    const pumpNo = (document.getElementById('pumpSelectNo') || {}).value || 'Pump 1';
+    const grade = (document.getElementById('pumpSelectGrade') || {}).value || '';
+    const key = `${pumpNo}|${grade}`;
+
+    this.posLitersToday = Number((this.posLitersByGrade || {})[grade] || 0);
+    const lastClose = (this.lastClosingMap || {})[key];
+
+    document.getElementById('pumpPosLitersDisp').innerText = this.posLitersToday.toFixed(2) + ' L';
+    document.getElementById('pumpOpeningInput').value = lastClose !== undefined ? lastClose : '';
+    this.calcPumpPreview();
   }
 
   closePumpModal() {
@@ -264,6 +282,8 @@ class FuelStationManager {
   }
 
   async savePumpShift() {
+    const pumpNo = document.getElementById('pumpSelectNo').value;
+    const grade = document.getElementById('pumpSelectGrade').value;
     const opening = parseFloat(document.getElementById('pumpOpeningInput').value) || 0;
     const closing = parseFloat(document.getElementById('pumpClosingInput').value) || 0;
     const notes = document.getElementById('pumpNotesInput').value.trim();
@@ -277,6 +297,8 @@ class FuelStationManager {
         clientId: this.app.clientId,
         pin: this.app.auth.activePin,
         date: this.app.elDate.value,
+        pumpNo: pumpNo,
+        grade: grade,
         opening: opening,
         closing: closing,
         posLiters: this.posLitersToday,
@@ -291,4 +313,5 @@ class FuelStationManager {
       this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
     }
   }
+
 }
