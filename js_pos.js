@@ -35,6 +35,7 @@ class PosApp {
 
   async start() {
     this.setTodayDate();
+    this.initNetworkIndicator();
     this.offlineSync.updateBadge();
     this.offlineSync.syncAll(true);
 
@@ -93,6 +94,31 @@ class PosApp {
     now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
     this.elDate.value = now.toISOString().slice(0, 10);
   }
+
+  initNetworkIndicator() {
+  const updateDot = () => {
+    const dot = document.getElementById('netStatusDot');
+    const txt = document.getElementById('netStatusText');
+    if (!dot || !txt) return;
+
+    if (navigator.onLine) {
+      dot.style.background = '#10b981';
+      dot.style.boxShadow = '0 0 6px #10b981';
+      txt.innerText = 'Online';
+      txt.style.color = '';
+    } else {
+      dot.style.background = '#fbbf24';
+      dot.style.boxShadow = '0 0 6px #fbbf24';
+      txt.innerText = 'Offline';
+      txt.style.color = '#fbbf24';
+    }
+  };
+
+  updateDot();
+  window.addEventListener('online', updateDot);
+  window.addEventListener('offline', updateDot);
+}
+
 
   loadCatalog(items) {
     this.masterMap = {};
