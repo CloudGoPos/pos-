@@ -231,15 +231,17 @@ class DirectBluetoothPrinter {
          escpos += this.formatSubItem(this.cleanText(sub));
        });
      } else {
-       const qty = Number(item.qty || 0);
-       const price = Number(item.price || 0);
-       const unit = this.cleanText(item.unit || 'pcs');
-       const lineTotal = this.formatMoney(item.subtotal ?? (qty * price));
+          const rawQty = Number(item.qty || 0);
+          const dispQty = Number(rawQty.toFixed(3));
+          const price = Number(item.price || 0);
+          const unit = this.cleanText(item.unit || 'pcs');
+          const lineTotal = this.formatMoney(item.subtotal ?? (rawQty * price));
 
-       escpos += this.wrapText(this.cleanText(item.name || 'Item'), 32);
-       const qtyText = `  ${qty} ${unit} x ${this.formatMoney(price)}`;
-       const spaceCount = Math.max(1, 32 - qtyText.length - lineTotal.length);
-       escpos += qtyText + ' '.repeat(spaceCount) + lineTotal + '\n';
+          escpos += this.wrapText(this.cleanText(item.name || 'Item'), 32);
+          const qtyText = `  ${dispQty} ${unit} x ${this.formatMoney(price)}`;
+          const spaceCount = Math.max(1, 32 - qtyText.length - lineTotal.length);
+          escpos += qtyText + ' '.repeat(spaceCount) + lineTotal + '\n';
+
      }
    });
 
@@ -399,8 +401,9 @@ class ReceiptManager {
 
     let html = '';
     data.items.forEach(it => {
+      const dispQty = Number(Number(it.qty || 0).toFixed(3));
       const sub = formatPeso(it.qty * it.price);
-      html += `<tr><td>${it.name}<br><small>${it.qty} ${it.unit} x ${formatPeso(it.price)}</small></td>` +
+      html += `<tr><td>${it.name}<br><small>${dispQty} ${it.unit} x ${formatPeso(it.price)}</small></td>` +
               `<td style="text-align:right;">${sub}</td></tr>`;
     });
 
@@ -408,6 +411,7 @@ class ReceiptManager {
     document.getElementById('recTotal').innerText = formatPeso(data.grandTotal);
     this.modal.style.display = 'flex';
 }
+  
 close() {
 this.modal.style.display = 'none';
 }
