@@ -359,16 +359,17 @@ async submit() {
     grandTotal: grandTotal
   };
 
-  this.offlineSync.enqueue(payload);
-  this.receipt.recordAndShow(payload);
-  this.resetForm(false);
+ this.offlineSync.enqueue(payload);
+ this.receipt.recordAndShow(payload);
+ this.resetForm(false);
 
-  if (!navigator.onLine) {
-    this.showStatus("📴 Saved offline! Will auto-sync once internet returns.", "#fef3c7", "#92400e");
-    return;
-  }
+ if (!navigator.onLine) {
+   this.showStatus("📴 Saved offline! Will auto-sync once internet returns.", "#fef3c7", "#92400e");
+   return;
+ }
 
-  this.offlineSync.syncAll(true);
+ this.offlineSync.syncAll(true, true);
+
 }
 
 
