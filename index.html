@@ -412,7 +412,15 @@
         <input type="text" id="pumpNotesInput" placeholder="e.g. Morning Shift - Carlo">
       </div>
 
-      <button type="button" id="btnSavePumpShift" class="btn-save" style="width:100%; padding:10px; font-size:13px; margin-bottom:12px;" disabled onclick="posApp.fuelMgr.savePumpShift()">Save Shift Reading</button>
+        <div id="pumpBulkCashBox" style="display:none; background:#ecfdf5; border:1px solid #10b981; border-radius:8px; padding:10px; margin-bottom:10px; text-align:center;">
+        <div style="font-size:11px; color:#065f46; font-weight:bold;">UNRECORDED CASH SALES TO POST:</div>
+        <div id="pumpBulkCashText" style="font-size:15px; font-weight:bold; color:#047857; margin-top:2px;">0.00 L (₱0.00)</div>
+      </div>
+
+      <div style="display:flex; gap:8px; margin-bottom:12px;">
+        <button type="button" id="btnSavePumpOnly" class="btn-close" style="flex:1; padding:10px; font-size:12px;" disabled onclick="posApp.fuelMgr.savePumpShift(false)">Log Meter Only</button>
+        <button type="button" id="btnSavePumpBulk" class="btn-save" style="flex:2; padding:10px; font-size:12px;" disabled onclick="posApp.fuelMgr.savePumpShift(true)">⚡ Post Cash &amp; Close Shift</button>
+      </div>
 
       <div style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase; margin-bottom:6px;">📋 Recent Shift Readings</div>
       <div id="pumpRecentLogs" class="return-list" style="max-height:150px;"></div>
