@@ -274,6 +274,9 @@
             <span class="o-tab-left"><span>📒</span> Utang Tracker</span>
             <span id="utangBadge" class="sb-badge">0</span>
           </button>
+
+        <button type="button" class="o-tab" onclick="posApp.ownerMgr.switchTab('products', this)">📦 Products</button>
+
         </nav>
 
         <div class="sb-footer">
@@ -303,6 +306,7 @@
           <div id="ownerTabOverview"></div>
           <div id="ownerTabRecent" style="display:none;"></div>
           <div id="ownerTabUtang" style="display:none;"></div>
+          <div id="ownerTabProducts" style="display:none;"></div>
           <div id="ownerTabGuide" style="display:none; height:calc(100vh - 110px);">
             <iframe id="userGuideFrame" style="width:100%; height:100%; border:1px solid #cbd5e1; border-radius:8px; background:#fff;" allow="autoplay"></iframe>
           </div>
