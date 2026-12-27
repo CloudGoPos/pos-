@@ -262,35 +262,59 @@ class FuelStationManager {
   calcPumpPreview() {
     const openVal = parseFloat(document.getElementById('pumpOpeningInput').value) || 0;
     const closeVal = parseFloat(document.getElementById('pumpClosingInput').value) || 0;
+    const gradeName = (document.getElementById('pumpSelectGrade') || {}).value || '';
+    const gradeObj = this.fuelItems.find(it => it.name === gradeName);
+
     const dispEl = document.getElementById('pumpDispensedDisp');
     const varEl = document.getElementById('pumpVarianceDisp');
-    const saveBtn = document.getElementById('btnSavePumpShift');
+    const bulkBox = document.getElementById('pumpBulkCashBox');
+    const bulkTxt = document.getElementById('pumpBulkCashText');
+    const btnOnly = document.getElementById('btnSavePumpOnly');
+    const btnBulk = document.getElementById('btnSavePumpBulk');
 
     if (closeVal >= openVal && closeVal > 0) {
-      const dispensed = Math.round((closeVal - openVal) * 100) / 100;
+      const dispensed = Math.round((closeVal - openVal) * 1000) / 1000;
       const variance = Math.round((this.posLitersToday - dispensed) * 100) / 100;
       dispEl.innerText = dispensed.toFixed(2) + ' L';
       varEl.innerText = (variance > 0 ? '+' : '') + variance.toFixed(2) + ' L';
       varEl.style.color = Math.abs(variance) <= 0.5 ? '#059669' : '#dc2626';
-      saveBtn.disabled = false;
+
+      if (btnOnly) btnOnly.disabled = false;
+
+      const remLiters = Math.round((dispensed - this.posLitersToday) * 1000) / 1000;
+      if (remLiters > 0 && gradeObj) {
+        const estPeso = remLiters * gradeObj.price;
+        if (bulkBox) bulkBox.style.display = 'block';
+        if (bulkTxt) bulkTxt.innerText = `${remLiters.toFixed(2)} L (${formatPeso(estPeso)})`;
+        if (btnBulk) btnBulk.disabled = false;
+      } else {
+        if (bulkBox) bulkBox.style.display = 'none';
+        if (btnBulk) btnBulk.disabled = true;
+      }
     } else {
       dispEl.innerText = '0.00 L';
       varEl.innerText = '0.00 L';
       varEl.style.color = '#64748b';
-      saveBtn.disabled = true;
+      if (bulkBox) bulkBox.style.display = 'none';
+      if (btnOnly) btnOnly.disabled = true;
+      if (btnBulk) btnBulk.disabled = true;
     }
   }
 
-  async savePumpShift() {
+  async savePumpShift(autoPostCash = false) {
     const pumpNo = document.getElementById('pumpSelectNo').value;
     const grade = document.getElementById('pumpSelectGrade').value;
     const opening = parseFloat(document.getElementById('pumpOpeningInput').value) || 0;
     const closing = parseFloat(document.getElementById('pumpClosingInput').value) || 0;
     const notes = document.getElementById('pumpNotesInput').value.trim();
-    const btn = document.getElementById('btnSavePumpShift');
+    const btnOnly = document.getElementById('btnSavePumpOnly');
+    const btnBulk = document.getElementById('btnSavePumpBulk');
 
-    btn.disabled = true;
-    btn.innerText = "Saving...";
+    if (btnOnly) btnOnly.disabled = true;
+    if (btnBulk) {
+      btnBulk.disabled = true;
+      if (autoPostCash) btnBulk.innerText = "Posting...";
+    }
 
     try {
       const msg = await callApi('savePumpReading', {
@@ -302,16 +326,18 @@ class FuelStationManager {
         opening: opening,
         closing: closing,
         posLiters: this.posLitersToday,
-        notes: notes
+        notes: notes,
+        autoPostCash: autoPostCash
       });
-      btn.innerText = "Save Shift Reading";
+      if (btnBulk) btnBulk.innerText = "⚡ Post Cash & Close Shift";
       this.closePumpModal();
       this.app.showStatus(msg, "#d1fae5", "#065f46");
     } catch (err) {
-      btn.disabled = false;
-      btn.innerText = "Save Shift Reading";
+      if (btnBulk) btnBulk.innerText = "⚡ Post Cash & Close Shift";
+      this.calcPumpPreview();
       this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
     }
   }
+
 
 }
