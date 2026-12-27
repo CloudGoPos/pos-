@@ -55,6 +55,9 @@ class PinAuth {
       return;
     }
 
+    const offlinePinKey = 'pos_offline_pin_' + this.clientId;
+    const offlineCatKey = 'pos_offline_cat_' + this.clientId;
+
     this.btn.disabled = true;
     this.btn.innerText = "Verifying...";
     this.errBox.style.display = "none";
@@ -67,6 +70,8 @@ class PinAuth {
       if (res && res.valid) {
         this.activePin = pinVal;
         sessionStorage.setItem('pos_pin_' + this.clientId, pinVal);
+        localStorage.setItem(offlinePinKey, pinVal);
+        localStorage.setItem(offlineCatKey, JSON.stringify(res.items || []));
         this.overlay.style.display = 'none';
         this.onUnlockSuccess(res.items || []);
       } else {
@@ -76,9 +81,21 @@ class PinAuth {
     } catch (err) {
       this.btn.disabled = false;
       this.btn.innerText = "Unlock POS";
-      this.showError("Error: " + err.message);
+
+      const savedOfflinePin = localStorage.getItem(offlinePinKey);
+      const savedOfflineCat = localStorage.getItem(offlineCatKey);
+      if (savedOfflinePin && savedOfflinePin === pinVal && savedOfflineCat) {
+        this.activePin = pinVal;
+        sessionStorage.setItem('pos_pin_' + this.clientId, pinVal);
+        this.overlay.style.display = 'none';
+        this.onUnlockSuccess(JSON.parse(savedOfflineCat));
+        posApp.showStatus("📴 Offline Mode: Sales will auto-sync once internet returns.", "#fef3c7", "#92400e");
+      } else {
+        this.showError("Offline / Connection Error: Connect to internet once to sync PIN.");
+      }
     }
   }
+
 
   lock() {
     this.activePin = "";
@@ -398,4 +415,89 @@ printViaBridge(customPayload = null) {
 const data = customPayload || this.lastPayload;
 if (data) this.btPrinter.print(data);
 }
+}
+
+class OfflineSyncManager {
+  constructor(clientId) {
+    this.clientId = clientId;
+    this.storageKey = 'cg_offline_queue_' + clientId;
+    this.isSyncing = false;
+
+    window.addEventListener('online', () => {
+      const jitter = Math.floor(Math.random() * 2000);
+      setTimeout(() => this.syncAll(true), jitter);
+    });
+  }
+
+  getQueue() {
+    try {
+      return JSON.parse(localStorage.getItem(this.storageKey) || '[]');
+    } catch (e) {
+      return [];
+    }
+  }
+
+  saveQueue(list) {
+    localStorage.setItem(this.storageKey, JSON.stringify(list));
+    this.updateBadge();
+  }
+
+  enqueue(payload) {
+    const q = this.getQueue();
+    if (!q.some(item => item.receiptNo === payload.receiptNo)) {
+      q.push(payload);
+      this.saveQueue(q);
+    }
+  }
+
+  updateBadge() {
+    const badge = document.getElementById('offlineSyncBtn');
+    if (!badge) return;
+    const count = this.getQueue().length;
+    if (count > 0) {
+      badge.style.display = 'inline-block';
+      badge.innerText = this.isSyncing ? `🔄 Syncing (${count})...` : `🟡 Sync (${count})`;
+    } else {
+      badge.style.display = 'none';
+    }
+  }
+
+  async syncAll(isAuto = false) {
+    if (this.isSyncing || !navigator.onLine) return;
+    let queue = this.getQueue();
+    if (queue.length === 0) {
+      this.updateBadge();
+      return;
+    }
+
+    this.isSyncing = true;
+    this.updateBadge();
+    let syncedCount = 0;
+
+    while (queue.length > 0) {
+      const current = queue[0];
+      try {
+        await callApi('saveSales', current);
+        queue.shift();
+        this.saveQueue(queue);
+        syncedCount++;
+      } catch (err) {
+        if (err.message && err.message.toLowerCase().includes("unauthorized")) {
+          queue.shift();
+          this.saveQueue(queue);
+        } else {
+          break;
+        }
+      }
+    }
+
+    this.isSyncing = false;
+    this.updateBadge();
+
+    if (syncedCount > 0 && typeof posApp !== 'undefined') {
+      posApp.showStatus(`✅ Synced ${syncedCount} offline receipt(s) to Google Sheets!`, "#d1fae5", "#065f46");
+    } else if (!isAuto && queue.length > 0 && typeof posApp !== 'undefined') {
+      posApp.showStatus("⚠️ Still offline or weak signal. Will retry automatically.", "#fef3c7", "#92400e");
+    }
+  }
 }
