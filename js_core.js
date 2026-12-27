@@ -450,17 +450,20 @@ class OfflineSyncManager {
     }
   }
 
-  updateBadge() {
-    const badge = document.getElementById('offlineSyncBtn');
-    if (!badge) return;
-    const count = this.getQueue().length;
-    if (count > 0) {
-      badge.style.display = 'inline-block';
-      badge.innerText = this.isSyncing ? `🔄 Syncing (${count})...` : `🟡 Sync (${count})`;
-    } else {
-      badge.style.display = 'none';
-    }
+updateBadge() {
+  const bar = document.getElementById('offlineSyncBtn');
+  if (!bar) return;
+  const count = this.getQueue().length;
+  if (count > 0) {
+    bar.style.display = 'block';
+    bar.innerText = this.isSyncing
+      ? `🔄 Syncing ${count} offline receipt(s)...`
+      : `🟡 ${count} offline receipt(s) pending sync — Tap to sync now`;
+  } else {
+    bar.style.display = 'none';
   }
+}
+
 
   async syncAll(isAuto = false) {
     if (this.isSyncing || !navigator.onLine) return;
