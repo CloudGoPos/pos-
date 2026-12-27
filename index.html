@@ -300,6 +300,23 @@
     </div>
   </div>
 
+    <!-- 9. Offline Sync Queue Viewer Modal -->
+  <div id="offlineQueueModal" class="modal-overlay" style="z-index:1025;">
+    <div class="return-box">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0; font-size:16px; color:#92400e;">🟡 Pending Offline Sales</h3>
+        <button type="button" class="cart-del" onclick="posApp.offlineSync.closeModal()">✕</button>
+      </div>
+      <p style="font-size:11px; color:#64748b; margin:4px 0 10px;">Saved safely on this device. Will auto-sync once internet returns.</p>
+      <div id="offlineQueueList" class="return-list" style="max-height:280px;"></div>
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <button type="button" class="btn-close" onclick="posApp.offlineSync.closeModal()">Close</button>
+        <button type="button" class="btn-save" style="flex:1; padding:10px; font-size:13px;" onclick="posApp.offlineSync.syncAll(false)">🔄 Sync Now</button>
+      </div>
+    </div>
+  </div>
+
+
   <!-- Modular Frontend Scripts -->
   <script src="js_core.js"></script>
   <script src="js_owner.js"></script>
