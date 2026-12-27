@@ -115,7 +115,7 @@ class FuelStationManager {
     pesoEl.value = liters > 0 ? peso : '';
     this.updateCalcPreview();
   }
-
+  
   updateCalcPreview() {
     const grade = this.fuelItems[this.selectedIdx];
     const literEl = document.getElementById('fuelLiterInput');
@@ -127,7 +127,13 @@ class FuelStationManager {
     const total = liters * grade.price;
     subEl.innerText = formatPeso(total);
     addBtn.disabled = !(liters > 0 && this.app.auth.activePin);
+
+    const clearBtn = document.getElementById('clearBtn') || document.querySelector('.btn-clear');
+    if (clearBtn && this.isFuelMode) {
+      clearBtn.disabled = (this.app.cart.length === 0 && liters <= 0);
+    }
   }
+
 
   addFuelToCart() {
     const grade = this.fuelItems[this.selectedIdx];
@@ -152,6 +158,15 @@ class FuelStationManager {
     this.updateCalcPreview();
     this.app.renderCart();
   }
+
+    resetInputs() {
+    const pesoEl = document.getElementById('fuelPesoInput');
+    const literEl = document.getElementById('fuelLiterInput');
+    if (pesoEl) pesoEl.value = '';
+    if (literEl) literEl.value = '';
+    this.updateCalcPreview();
+  }
+
 
   addAddon(addonIdx) {
     const item = this.addonItems[addonIdx];
