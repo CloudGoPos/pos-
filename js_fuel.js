@@ -324,19 +324,35 @@ class FuelStationManager {
     }
   }
 
-  async requestEditLock(forceUnlock = false) {
-    let securityPin = '';
-    if (forceUnlock) {
-      const pinPrompt = prompt("⚡ Enter Owner / Trusted Staff PIN to Force Unlock:");
-      if (!pinPrompt || !pinPrompt.trim()) return;
-      securityPin = pinPrompt.trim();
-    }
+async requestEditLock(forceUnlock = false) {
+  let securityPin = '';
+  if (forceUnlock) {
+    const pinPrompt = await uiDialog.prompt({
+      icon: '⚡',
+      title: 'Force Unlock Shift',
+      message: 'Enter Owner or Trusted Staff PIN to take over editing:',
+      inputType: 'password',
+      inputMode: 'numeric',
+      placeholder: 'Enter PIN',
+      okText: 'Verify PIN',
+      okColor: '#dc2626'
+    });
+    if (!pinPrompt || !pinPrompt.trim()) return;
+    securityPin = pinPrompt.trim();
+  }
 
-    const savedName = localStorage.getItem('cg_last_attendant_' + this.app.clientId) || '';
-    const namePrompt = prompt("👤 Enter Attendant Name to unlock shift editing:", savedName);
-    if (!namePrompt || !namePrompt.trim()) return;
-    const editorName = namePrompt.trim();
-    localStorage.setItem('cg_last_attendant_' + this.app.clientId, editorName);
+  const savedName = localStorage.getItem('cg_last_attendant_' + this.app.clientId) || '';
+  const namePrompt = await uiDialog.prompt({
+    icon: '👤',
+    title: 'Attendant Check-In',
+    message: 'Enter Attendant Name to unlock shift meter editing:',
+    placeholder: 'e.g. Angel Mae',
+    defaultValue: savedName,
+    okText: 'Unlock Shift'
+  });
+  if (!namePrompt || !namePrompt.trim()) return;
+  const editorName = namePrompt.trim();
+  localStorage.setItem('cg_last_attendant_' + this.app.clientId, editorName);
 
     const btn = forceUnlock ? document.getElementById('btnForceUnlockPump') : document.getElementById('btnUnlockPump');
     if (btn) btn.disabled = true;
@@ -534,56 +550,74 @@ class FuelStationManager {
     }
   }
 
-  async editShiftDraft(idx) {
-    const d = this.drafts[idx];
-    if (!d || !this.isEditUnlocked) return;
+ async editShiftDraft(idx) {
+  const d = this.drafts[idx];
+  if (!d || !this.isEditUnlocked) return;
 
-    const newCloseStr = prompt(`✏️ Edit Closing Meter for ${d.attendant} (${d.shift} • ${d.pumpNo} - ${d.grade})\nOpening Meter: ${d.opening}`, d.closing);
-    if (newCloseStr === null) return;
-    const newClose = parseFloat(newCloseStr);
-    if (isNaN(newClose) || newClose < d.opening) {
-      this.app.showStatus("⚠️ Closing meter cannot be less than Opening meter.", "#fee2e2", "#b91c1c");
-      return;
-    }
-
-    try {
-      const msg = await callApi('savePumpDraftEntry', {
-        clientId: this.app.clientId,
-        pin: this.app.auth.activePin,
-        sessionId: this.sessionId,
-        date: d.date,
-        rowNum: d.rowNum,
-        shift: d.shift,
-        pumpNo: d.pumpNo,
-        grade: d.grade,
-        opening: d.opening,
-        closing: newClose,
-        attendant: d.attendant
-      });
-      this.app.showStatus(msg, "#d1fae5", "#065f46");
-      await this.refreshPumpModalData();
-    } catch (err) {
-      this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
-    }
+  const newCloseStr = await uiDialog.prompt({
+    icon: '✏️',
+    title: `Edit ${d.grade} (${d.pumpNo})`,
+    message: `${d.attendant} • ${d.shift} Shift (Opening Meter: ${d.opening})`,
+    inputType: 'number',
+    inputMode: 'decimal',
+    defaultValue: String(d.closing),
+    okText: 'Update Meter'
+  });
+  if (newCloseStr === null) return;
+  const newClose = parseFloat(newCloseStr);
+  if (isNaN(newClose) || newClose < d.opening) {
+    this.app.showStatus("⚠️ Closing meter cannot be less than Opening meter.", "#fee2e2", "#b91c1c");
+    return;
   }
 
-  async deleteShiftDraft(idx) {
-    const d = this.drafts[idx];
-    if (!d || !this.isEditUnlocked || !confirm(`Remove ${d.attendant} (${d.shift} • ${d.pumpNo} - ${d.grade})?`)) return;
-
-    try {
-      const msg = await callApi('deletePumpDraftEntry', {
-        clientId: this.app.clientId,
-        pin: this.app.auth.activePin,
-        sessionId: this.sessionId,
-        rowNum: d.rowNum
-      });
-      this.app.showStatus(msg, "#d1fae5", "#065f46");
-      await this.refreshPumpModalData();
-    } catch (err) {
-      this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
-    }
+  try {
+    const msg = await callApi('savePumpDraftEntry', {
+      clientId: this.app.clientId,
+      pin: this.app.auth.activePin,
+      sessionId: this.sessionId,
+      date: d.date,
+      rowNum: d.rowNum,
+      shift: d.shift,
+      pumpNo: d.pumpNo,
+      grade: d.grade,
+      opening: d.opening,
+      closing: newClose,
+      attendant: d.attendant
+    });
+    this.app.showStatus(msg, "#d1fae5", "#065f46");
+    await this.refreshPumpModalData();
+  } catch (err) {
+    this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
   }
+}
+
+async deleteShiftDraft(idx) {
+  const d = this.drafts[idx];
+  if (!d || !this.isEditUnlocked) return;
+
+  const ok = await uiDialog.confirm({
+    icon: '🗑️',
+    title: 'Remove Shift Entry?',
+    message: `Delete ${d.attendant}'s reading for ${d.shift} • ${d.pumpNo} (${d.grade})?`,
+    okText: 'Yes, Remove',
+    okColor: '#dc2626'
+  });
+  if (!ok) return;
+
+  try {
+    const msg = await callApi('deletePumpDraftEntry', {
+      clientId: this.app.clientId,
+      pin: this.app.auth.activePin,
+      sessionId: this.sessionId,
+      rowNum: d.rowNum
+    });
+    this.app.showStatus(msg, "#d1fae5", "#065f46");
+    await this.refreshPumpModalData();
+  } catch (err) {
+    this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
+  }
+}
+
     renderShiftCartAndSummary() {
     const cartEl = document.getElementById('pumpDraftCartList');
     const sumEl = document.getElementById('pumpGroupedSummary');
@@ -703,11 +737,19 @@ class FuelStationManager {
     if (closeBtn) closeBtn.disabled = false;
   }
 
-  async closeFuelDayNow() {
-    if (!confirm("Close today's fuel shifts and post consolidated Cash Sales to Google Sheets?")) return;
-    const btn = document.getElementById('btnCloseFuelDay');
-    btn.disabled = true;
-    btn.innerText = "Closing & Posting...";
+async closeFuelDayNow() {
+  const ok = await uiDialog.confirm({
+    icon: '⚡',
+    title: 'Close Fuel Day?',
+    message: "Close today's fuel shifts and post consolidated Cash Sales to Google Sheets?",
+    okText: 'Yes, Close & Post'
+  });
+  if (!ok) return;
+
+  const btn = document.getElementById('btnCloseFuelDay');
+  btn.disabled = true;
+  btn.innerText = "Closing & Posting...";
+
 
     try {
       const msg = await callApi('closePumpDay', {
