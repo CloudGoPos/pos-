@@ -544,4 +544,74 @@ class OfflineSyncManager {
     if (modal) modal.style.display = 'none';
   }
 
+  // ============================================================================
+// CUSTOM BRANDED DIALOG HELPER (Replaces generic browser prompt/confirm)
+// ============================================================================
+const uiDialog = {
+  _open({ icon = '⛽', title = 'CloudGo POS', message = '', showInput = false, inputType = 'text', inputMode = 'text', placeholder = '', defaultValue = '', okText = 'Confirm', okColor = '' }) {
+    return new Promise((resolve) => {
+      const overlay = document.getElementById('customAppDialog');
+      const iconEl = document.getElementById('dlgIcon');
+      const titleEl = document.getElementById('dlgTitle');
+      const msgEl = document.getElementById('dlgMessage');
+      const inputWrap = document.getElementById('dlgInputWrap');
+      const inputEl = document.getElementById('dlgInput');
+      const okBtn = document.getElementById('dlgOkBtn');
+      const cancelBtn = document.getElementById('dlgCancelBtn');
+
+      if (!overlay) {
+        resolve(showInput ? prompt(message, defaultValue) : confirm(message));
+        return;
+      }
+
+      iconEl.innerText = icon;
+      titleEl.innerText = title;
+      msgEl.innerText = message;
+      okBtn.innerText = okText;
+      okBtn.style.background = okColor || '';
+
+      if (showInput) {
+        inputWrap.style.display = 'block';
+        inputEl.type = inputType;
+        inputEl.setAttribute('inputmode', inputMode);
+        inputEl.placeholder = placeholder;
+        inputEl.value = defaultValue;
+      } else {
+        inputWrap.style.display = 'none';
+        inputEl.value = '';
+      }
+
+      const cleanup = (val) => {
+        overlay.style.display = 'none';
+        okBtn.onclick = null;
+        cancelBtn.onclick = null;
+        inputEl.onkeydown = null;
+        resolve(val);
+      };
+
+      okBtn.onclick = () => cleanup(showInput ? inputEl.value : true);
+      cancelBtn.onclick = () => cleanup(showInput ? null : false);
+      inputEl.onkeydown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          cleanup(inputEl.value);
+        }
+      };
+
+      overlay.style.display = 'flex';
+      if (showInput) {
+        setTimeout(() => { inputEl.focus(); inputEl.select(); }, 50);
+      }
+    });
+  },
+
+  confirm(opts) {
+    return this._open({ ...opts, showInput: false });
+  },
+
+  prompt(opts) {
+    return this._open({ ...opts, showInput: true });
+  }
+};
+
 }
