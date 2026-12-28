@@ -7,11 +7,18 @@ class FuelStationManager {
     this.selectedIdx = 0;
     this.exactLiters = 0;
 
+    this.sessionId = 'sess_' + Math.random().toString(36).substring(2, 10);
+    this.isEditUnlocked = false;
+    this.currentLockInfo = null;
+    this.selectedShift = 'AM';
+    this.selectedPump = 'Pump 1';
+
     this.tankList = [];
     this.drafts = [];
     this.posLitersByGrade = {};
+    this.nonCashLitersByGrade = {};
+    this.nonCashPesoByGrade = {};
     this.lastClosingMap = {};
-    this.editingDraftRow = 0;
     this.activeShiftDate = '';
     this.midnightTimerStarted = false;
   }
@@ -44,6 +51,7 @@ class FuelStationManager {
           await callApi('closePumpDay', {
             clientId: this.app.clientId,
             pin: this.app.auth.activePin,
+            sessionId: this.sessionId,
             date: yesterday
           });
           this.app.showStatus(`🕛 Midnight Auto-Close: Posted ${yesterday} Fuel Summary!`, "#d1fae5", "#065f46");
@@ -67,12 +75,13 @@ class FuelStationManager {
     this.renderGrades();
     this.renderAddons();
   }
+
   renderGrades() {
     const grid = document.getElementById('fuelGradeGrid');
     if (!grid) return;
 
     if (this.fuelItems.length === 0) {
-      grid.innerHTML = '<p style="font-size:12px; color:#dc2626; grid-column:1/-1;">No fuel items found. Add items with unit "liter" in Owner > Products.</p>';
+      grid.innerHTML = '<p style="font-size:12px; color:#dc2626; grid-column:1/-1;">No fuel items found. Add items with unit "liter" in Owner &gt; Products.</p>';
       return;
     }
 
@@ -82,8 +91,7 @@ class FuelStationManager {
         <button type="button" class="fuel-grade-btn ${activeClass}" onclick="posApp.fuelMgr.selectGrade(${idx})">
           <span class="fg-name">⛽ ${it.name}</span>
           <strong class="fg-price">${formatPeso(it.price)} / L</strong>
-        </button>
-      `;
+        </button>`;
     }).join('');
 
     this.updateCalcPreview();
@@ -103,8 +111,7 @@ class FuelStationManager {
     listEl.innerHTML = this.addonItems.map((it, idx) => `
       <button type="button" class="fuel-addon-chip" onclick="posApp.fuelMgr.addAddon(${idx})">
         + ${it.name} (${formatPeso(it.price)})
-      </button>
-    `).join('');
+      </button>`).join('');
   }
 
   selectGrade(idx) {
@@ -220,25 +227,26 @@ class FuelStationManager {
   async openPumpModal() {
     if (!this.app.auth.activePin) return;
     const modal = document.getElementById('pumpMeterModal');
-    const gradeSel = document.getElementById('pumpSelectGrade');
-    const tankSel = document.getElementById('tankGradeSelect');
-    if (!modal || !gradeSel) return;
+    if (!modal) return;
 
-    const optionsHtml = this.fuelItems.length > 0
-      ? this.fuelItems.map(it => `<option value="${it.name}">${it.name}</option>`).join('')
-      : '<option value="Unleaded">Unleaded</option>';
-    gradeSel.innerHTML = optionsHtml;
-    if (tankSel) tankSel.innerHTML = optionsHtml;
-
+    this.isEditUnlocked = false;
     modal.style.display = 'flex';
     document.getElementById('tankMiniTable').innerHTML = '<div style="color:#94a3b8;">Loading tank & shift data...</div>';
     await this.refreshPumpModalData();
   }
 
-  closePumpModal() {
+  async closePumpModal() {
     const modal = document.getElementById('pumpMeterModal');
     if (modal) modal.style.display = 'none';
-    this.resetShiftForm();
+    if (this.isEditUnlocked) {
+      this.isEditUnlocked = false;
+      try {
+        await callApi('releasePumpLock', {
+          clientId: this.app.clientId,
+          sessionId: this.sessionId
+        });
+      } catch (e) {}
+    }
   }
 
   async refreshPumpModalData() {
@@ -252,49 +260,128 @@ class FuelStationManager {
       this.tankList = data.tankList || [];
       this.drafts = data.drafts || [];
       this.posLitersByGrade = data.posLitersByGrade || {};
+      this.nonCashLitersByGrade = data.nonCashLitersByGrade || {};
+      this.nonCashPesoByGrade = data.nonCashPesoByGrade || {};
       this.lastClosingMap = data.lastClosingMap || {};
+      this.currentLockInfo = data.lockInfo || null;
 
-      this.renderTankDashboard();
-      this.renderShiftCartAndSummary();
-      if (!this.editingDraftRow) {
-        this.onPumpSelectionChange();
+      if (this.currentLockInfo && this.currentLockInfo.sessionId === this.sessionId && this.currentLockInfo.expiresAt > Date.now()) {
+        this.isEditUnlocked = true;
+      } else {
+        this.isEditUnlocked = false;
       }
+
+      this.applyLockUI();
+      this.renderTankDashboard();
+      this.renderVariantMeterTable();
+      this.renderShiftCartAndSummary();
     } catch (err) {
       document.getElementById('tankMiniTable').innerHTML = `<div style="color:#f87171;">${err.message}</div>`;
     }
   }
 
-  toggleTankForm() {
-    const box = document.getElementById('tankUpdateBox');
-    if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
+  applyLockUI() {
+    const banner = document.getElementById('pumpLockBanner');
+    const statusTxt = document.getElementById('pumpLockStatusText');
+    const btnUnlock = document.getElementById('btnUnlockPump');
+    const btnForce = document.getElementById('btnForceUnlockPump');
+    const btnDone = document.getElementById('btnLockPumpDone');
+    const editSec = document.getElementById('pumpEditSection');
+    const closeSec = document.getElementById('pumpDailyClosingSection');
+
+    if (this.isEditUnlocked) {
+      const editor = (this.currentLockInfo && this.currentLockInfo.editorName) || 'You';
+      banner.style.background = '#dcfce7';
+      banner.style.borderColor = '#86efac';
+      statusTxt.style.color = '#166534';
+      statusTxt.innerText = `🔓 Editing Unlocked (${editor})`;
+      btnUnlock.style.display = 'none';
+      btnForce.style.display = 'none';
+      btnDone.style.display = 'inline-block';
+      editSec.style.display = 'block';
+      closeSec.style.display = 'block';
+    } else if (this.currentLockInfo && this.currentLockInfo.expiresAt > Date.now()) {
+      const minsLeft = Math.max(1, Math.ceil((this.currentLockInfo.expiresAt - Date.now()) / 60000));
+      banner.style.background = '#fef2f2';
+      banner.style.borderColor = '#fecaca';
+      statusTxt.style.color = '#991b1b';
+      statusTxt.innerText = `🔒 Locked by ${this.currentLockInfo.editorName} (~${minsLeft}m left) • View Only`;
+      btnUnlock.style.display = 'none';
+      btnForce.style.display = 'inline-block';
+      btnDone.style.display = 'none';
+      editSec.style.display = 'none';
+      closeSec.style.display = 'none';
+    } else {
+      banner.style.background = '#f1f5f9';
+      banner.style.borderColor = '#cbd5e1';
+      statusTxt.style.color = '#334155';
+      statusTxt.innerText = '🔒 View Only Mode';
+      btnUnlock.style.display = 'inline-block';
+      btnForce.style.display = 'none';
+      btnDone.style.display = 'none';
+      editSec.style.display = 'none';
+      closeSec.style.display = 'none';
+    }
   }
 
-  async submitTankUpdate() {
-    const grade = document.getElementById('tankGradeSelect').value;
-    const mode = document.getElementById('tankModeSelect').value;
-    const liters = parseFloat(document.getElementById('tankLitersInput').value);
-    if (!grade || isNaN(liters) || liters < 0) return;
+  async requestEditLock(forceUnlock = false) {
+    let securityPin = '';
+    if (forceUnlock) {
+      const pinPrompt = prompt("⚡ Enter Owner / Trusted Staff PIN to Force Unlock:");
+      if (!pinPrompt || !pinPrompt.trim()) return;
+      securityPin = pinPrompt.trim();
+    }
 
-    const btn = document.getElementById('btnSaveTank');
-    btn.disabled = true;
-    btn.innerText = "...";
+    const savedName = localStorage.getItem('cg_last_attendant_' + this.app.clientId) || '';
+    const namePrompt = prompt("👤 Enter Attendant Name to unlock shift editing:", savedName);
+    if (!namePrompt || !namePrompt.trim()) return;
+    const editorName = namePrompt.trim();
+    localStorage.setItem('cg_last_attendant_' + this.app.clientId, editorName);
+
+    const btn = forceUnlock ? document.getElementById('btnForceUnlockPump') : document.getElementById('btnUnlockPump');
+    if (btn) btn.disabled = true;
 
     try {
-      const msg = await callApi('updateTankStock', {
+      const res = await callApi('claimPumpLock', {
         clientId: this.app.clientId,
         pin: this.app.auth.activePin,
-        grade, mode, liters
+        sessionId: this.sessionId,
+        editorName,
+        forceUnlock,
+        securityPin
       });
-      document.getElementById('tankLitersInput').value = '';
-      this.toggleTankForm();
-      this.app.showStatus(msg, "#d1fae5", "#065f46");
-      await this.refreshPumpModalData();
+
+      if (res.acquired) {
+        this.isEditUnlocked = true;
+        this.currentLockInfo = res.lockInfo;
+        const attInput = document.getElementById('pumpAttendantInput');
+        if (attInput && !attInput.value) attInput.value = editorName;
+        this.applyLockUI();
+        this.renderVariantMeterTable();
+        this.renderShiftCartAndSummary();
+      } else {
+        this.currentLockInfo = res.lockInfo;
+        this.applyLockUI();
+        this.app.showStatus(`🔒 Currently being edited by ${res.lockInfo.editorName}.`, "#fef3c7", "#92400e");
+      }
     } catch (err) {
       this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
     } finally {
-      btn.disabled = false;
-      btn.innerText = "Save";
+      if (btn) btn.disabled = false;
     }
+  }
+
+  async releaseEditLock() {
+    this.isEditUnlocked = false;
+    this.currentLockInfo = null;
+    this.applyLockUI();
+    this.renderShiftCartAndSummary();
+    try {
+      await callApi('releasePumpLock', {
+        clientId: this.app.clientId,
+        sessionId: this.sessionId
+      });
+    } catch (e) {}
   }
   renderTankDashboard() {
     const tableEl = document.getElementById('tankMiniTable');
@@ -329,107 +416,175 @@ class FuelStationManager {
       }).join('');
   }
 
-  onPumpSelectionChange() {
-    if (this.editingDraftRow) return;
-    const pumpNo = document.getElementById('pumpSelectNo').value;
-    const grade = document.getElementById('pumpSelectGrade').value;
-    const lastClose = this.lastClosingMap[`${pumpNo}|${grade}`];
-
-    document.getElementById('pumpOpeningInput').value = lastClose !== undefined ? lastClose : '';
-    document.getElementById('pumpClosingInput').value = '';
-    this.calcShiftEntryPreview();
+  selectShiftTap(val) {
+    this.selectedShift = val;
+    document.querySelectorAll('.shift-tap').forEach(btn => {
+      const active = btn.getAttribute('data-val') === val;
+      btn.classList.toggle('active', active);
+      btn.style.background = active ? '#0f172a' : '#eff6ff';
+      btn.style.color = active ? '#fbbf24' : '#1d4ed8';
+    });
   }
 
-  calcShiftEntryPreview() {
-    const op = parseFloat(document.getElementById('pumpOpeningInput').value) || 0;
-    const cl = parseFloat(document.getElementById('pumpClosingInput').value) || 0;
-    const btn = document.getElementById('btnAddShiftDraft');
-    if (!btn) return;
+  selectPumpTap(val) {
+    this.selectedPump = val;
+    document.querySelectorAll('.pump-tap').forEach(btn => {
+      const active = btn.getAttribute('data-val') === val;
+      btn.classList.toggle('active', active);
+      btn.style.background = active ? '#0f172a' : '#eff6ff';
+      btn.style.color = active ? '#fbbf24' : '#1d4ed8';
+    });
+    this.renderVariantMeterTable();
+  }
 
-    const labelPrefix = this.editingDraftRow ? '💾 Update' : '+ Add Shift';
-    if (cl >= op && cl > 0) {
-      const out = Math.round((cl - op) * 100) / 100;
-      btn.disabled = false;
-      btn.innerText = `${labelPrefix} (${out.toFixed(2)} L)`;
-    } else {
-      btn.disabled = true;
-      btn.innerText = `${labelPrefix} (0.00 L)`;
+  renderVariantMeterTable() {
+    const bodyEl = document.getElementById('pumpVariantTableBody');
+    if (!bodyEl) return;
+
+    if (this.fuelItems.length === 0) {
+      bodyEl.innerHTML = '<div style="padding:10px; font-size:12px; color:#dc2626;">No fuel variants found.</div>';
+      return;
+    }
+
+    bodyEl.innerHTML = this.fuelItems.map((it, idx) => {
+      const key = `${this.selectedPump}|${it.name}`;
+      const lastClose = this.lastClosingMap[key] !== undefined ? this.lastClosingMap[key] : '';
+      return `
+        <div style="display:grid; grid-template-columns:1.1fr 1fr 1fr 0.8fr; gap:4px; align-items:center; padding:6px 8px; border-top:1px solid #e2e8f0;">
+          <strong style="font-size:12px; color:#0f172a;">${it.name}</strong>
+          <input type="number" id="tblOpen_${idx}" data-grade="${it.name}" value="${lastClose}" step="any" placeholder="0.00" style="font-size:12px; padding:5px;" oninput="posApp.fuelMgr.validateBatchTable()">
+          <input type="number" id="tblClose_${idx}" data-grade="${it.name}" step="any" placeholder="Closing" style="font-size:12px; padding:5px;" oninput="posApp.fuelMgr.validateBatchTable()">
+          <span id="tblOut_${idx}" style="text-align:right; font-size:12px; font-weight:bold; color:#059669;">0.00</span>
+        </div>`;
+    }).join('');
+
+    this.validateBatchTable();
+  }
+
+  validateBatchTable() {
+    const attName = ((document.getElementById('pumpAttendantInput') || {}).value || '').trim();
+    const saveBtn = document.getElementById('btnSaveBatchShift');
+    let validCount = 0;
+
+    this.fuelItems.forEach((it, idx) => {
+      const opEl = document.getElementById(`tblOpen_${idx}`);
+      const clEl = document.getElementById(`tblClose_${idx}`);
+      const outEl = document.getElementById(`tblOut_${idx}`);
+      if (!opEl || !clEl || !outEl) return;
+
+      const op = parseFloat(opEl.value) || 0;
+      const cl = parseFloat(clEl.value);
+      if (!isNaN(cl) && cl >= op && cl > 0) {
+        const diff = Math.round((cl - op) * 100) / 100;
+        outEl.innerText = diff.toFixed(2);
+        outEl.style.color = '#059669';
+        validCount++;
+      } else if (!isNaN(cl) && cl < op) {
+        outEl.innerText = 'Err';
+        outEl.style.color = '#dc2626';
+      } else {
+        outEl.innerText = '0.00';
+        outEl.style.color = '#64748b';
+      }
+    });
+
+    if (saveBtn) {
+      saveBtn.disabled = !(attName.length > 0 && validCount > 0);
+      saveBtn.innerText = validCount > 0
+        ? `+ Add ${validCount} Shift Reading(s)`
+        : '+ Add Shift Readings';
     }
   }
 
-  editShiftDraft(idx) {
-    const d = this.drafts[idx];
-    if (!d) return;
-    this.editingDraftRow = d.rowNum;
-    document.getElementById('shiftFormTitle').innerText = `✏️ Editing ${d.shift} (${d.pumpNo})`;
-    document.getElementById('btnCancelShiftEdit').style.display = 'inline-block';
-    document.getElementById('pumpSelectShift').value = d.shift;
-    document.getElementById('pumpSelectNo').value = d.pumpNo;
-    document.getElementById('pumpSelectGrade').value = d.grade;
-    document.getElementById('pumpOpeningInput').value = d.opening;
-    document.getElementById('pumpClosingInput').value = d.closing;
-    document.getElementById('pumpNotesInput').value = d.notes || '';
-    this.calcShiftEntryPreview();
-  }
+  async submitBatchShift() {
+    const attendant = document.getElementById('pumpAttendantInput').value.trim();
+    if (!attendant) return;
+    localStorage.setItem('cg_last_attendant_' + this.app.clientId, attendant);
 
-  resetShiftForm() {
-    this.editingDraftRow = 0;
-    const titleEl = document.getElementById('shiftFormTitle');
-    const cancelEl = document.getElementById('btnCancelShiftEdit');
-    const notesEl = document.getElementById('pumpNotesInput');
-    if (titleEl) titleEl.innerText = '➕ Add Shift Meter Entry';
-    if (cancelEl) cancelEl.style.display = 'none';
-    if (notesEl) notesEl.value = '';
-    this.onPumpSelectionChange();
-  }
+    const entries = [];
+    this.fuelItems.forEach((it, idx) => {
+      const op = parseFloat(document.getElementById(`tblOpen_${idx}`).value) || 0;
+      const cl = parseFloat(document.getElementById(`tblClose_${idx}`).value);
+      if (!isNaN(cl) && cl >= op && cl > 0) {
+        entries.push({ grade: it.name, opening: op, closing: cl });
+      }
+    });
 
-  async saveShiftDraft() {
-    const shift = document.getElementById('pumpSelectShift').value;
-    const pumpNo = document.getElementById('pumpSelectNo').value;
-    const grade = document.getElementById('pumpSelectGrade').value;
-    const opening = parseFloat(document.getElementById('pumpOpeningInput').value) || 0;
-    const closing = parseFloat(document.getElementById('pumpClosingInput').value) || 0;
-    const notes = document.getElementById('pumpNotesInput').value.trim();
-    const btn = document.getElementById('btnAddShiftDraft');
-
+    if (entries.length === 0) return;
+    const btn = document.getElementById('btnSaveBatchShift');
     btn.disabled = true;
-    btn.innerText = "Saving...";
+    btn.innerText = "Saving Readings...";
+
+    try {
+      const msg = await callApi('savePumpBatchDrafts', {
+        clientId: this.app.clientId,
+        pin: this.app.auth.activePin,
+        sessionId: this.sessionId,
+        date: this.activeShiftDate || this.app.elDate.value,
+        shift: this.selectedShift,
+        pumpNo: this.selectedPump,
+        attendant,
+        entries
+      });
+      this.app.showStatus(msg, "#d1fae5", "#065f46");
+      await this.refreshPumpModalData();
+    } catch (err) {
+      this.validateBatchTable();
+      this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
+    }
+  }
+
+  async editShiftDraft(idx) {
+    const d = this.drafts[idx];
+    if (!d || !this.isEditUnlocked) return;
+
+    const newCloseStr = prompt(`✏️ Edit Closing Meter for ${d.attendant} (${d.shift} • ${d.pumpNo} - ${d.grade})\nOpening Meter: ${d.opening}`, d.closing);
+    if (newCloseStr === null) return;
+    const newClose = parseFloat(newCloseStr);
+    if (isNaN(newClose) || newClose < d.opening) {
+      this.app.showStatus("⚠️ Closing meter cannot be less than Opening meter.", "#fee2e2", "#b91c1c");
+      return;
+    }
 
     try {
       const msg = await callApi('savePumpDraftEntry', {
         clientId: this.app.clientId,
         pin: this.app.auth.activePin,
-        date: this.activeShiftDate || this.app.elDate.value,
-        rowNum: this.editingDraftRow,
-        shift, pumpNo, grade, opening, closing, notes
+        sessionId: this.sessionId,
+        date: d.date,
+        rowNum: d.rowNum,
+        shift: d.shift,
+        pumpNo: d.pumpNo,
+        grade: d.grade,
+        opening: d.opening,
+        closing: newClose,
+        attendant: d.attendant
       });
-      this.resetShiftForm();
       this.app.showStatus(msg, "#d1fae5", "#065f46");
       await this.refreshPumpModalData();
     } catch (err) {
-      this.calcShiftEntryPreview();
       this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
     }
   }
 
   async deleteShiftDraft(idx) {
     const d = this.drafts[idx];
-    if (!d || !confirm(`Remove ${d.shift} - ${d.pumpNo} (${d.grade})?`)) return;
+    if (!d || !this.isEditUnlocked || !confirm(`Remove ${d.attendant} (${d.shift} • ${d.pumpNo} - ${d.grade})?`)) return;
 
     try {
       const msg = await callApi('deletePumpDraftEntry', {
         clientId: this.app.clientId,
         pin: this.app.auth.activePin,
+        sessionId: this.sessionId,
         rowNum: d.rowNum
       });
-      if (this.editingDraftRow === d.rowNum) this.resetShiftForm();
       this.app.showStatus(msg, "#d1fae5", "#065f46");
       await this.refreshPumpModalData();
     } catch (err) {
       this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
     }
   }
-  renderShiftCartAndSummary() {
+    renderShiftCartAndSummary() {
     const cartEl = document.getElementById('pumpDraftCartList');
     const sumEl = document.getElementById('pumpGroupedSummary');
     const closeBox = document.getElementById('pumpDailyClosingBox');
@@ -437,73 +592,115 @@ class FuelStationManager {
     const closeBtn = document.getElementById('btnCloseFuelDay');
 
     if (this.drafts.length === 0) {
-      cartEl.innerHTML = '<p style="font-size:11px; color:#94a3b8; text-align:center; padding:10px;">No shift readings added yet for today.</p>';
+      cartEl.innerHTML = '<div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:14px; text-align:center; font-size:12px; color:#94a3b8;">No shift readings recorded yet for today.</div>';
       sumEl.innerHTML = '';
       closeBox.style.display = 'none';
-      closeBtn.disabled = true;
+      if (closeBtn) closeBtn.disabled = true;
       return;
     }
 
-    cartEl.innerHTML = this.drafts.map((d, idx) => `
-      <div class="ret-item" style="padding:7px 0;">
-        <div style="font-size:12px;">
-          <strong>${d.shift} • ${d.pumpNo} — ${d.grade}</strong><br>
-          <small style="color:#64748b;">${d.opening} → ${d.closing} (<strong>${d.meterOut} L</strong>)${d.notes ? ' • ' + d.notes : ''}</small>
-        </div>
-        <div style="display:flex; gap:5px;">
-          <button type="button" class="btn-add" style="padding:4px 7px; font-size:10px;" onclick="posApp.fuelMgr.editShiftDraft(${idx})">✏️</button>
-          <button type="button" class="btn-void-item" style="padding:4px 7px; font-size:10px;" onclick="posApp.fuelMgr.deleteShiftDraft(${idx})">🗑️</button>
-        </div>
-      </div>`).join('');
+    // 1. Bigger & Clearer Recorded Shift Entries Cards
+    cartEl.innerHTML = this.drafts.map((d, idx) => {
+      const actionBtns = this.isEditUnlocked
+        ? `<div style="display:flex; gap:6px; flex-shrink:0;">
+            <button type="button" class="btn-add" style="padding:6px 10px; font-size:11px;" onclick="posApp.fuelMgr.editShiftDraft(${idx})">✏️ Edit</button>
+            <button type="button" class="btn-void-item" style="padding:6px 10px; font-size:11px;" onclick="posApp.fuelMgr.deleteShiftDraft(${idx})">🗑️</button>
+           </div>`
+        : '';
 
-    const groups = {};
+      return `
+        <div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div>
+            <div style="font-size:13px; font-weight:bold; color:#0f172a;">👤 ${d.attendant || 'Attendant'} • ${d.shift} • ${d.pumpNo}</div>
+            <div style="font-size:12px; color:#334155; margin-top:2px;">⛽ <strong>${d.grade}</strong>: ${d.opening} → ${d.closing} (<strong style="color:#059669;">${d.meterOut.toFixed(2)} L</strong>)</div>
+          </div>
+          ${actionBtns}
+        </div>`;
+    }).join('');
+
+    // 2. Group Handover Summary per Attendant & Pump #
+    const handoverGroups = {};
     const dailyOutByGrade = {};
 
     this.drafts.forEach(d => {
-      const gKey = `${d.shift} — ${d.pumpNo}`;
-      if (!groups[gKey]) groups[gKey] = [];
-      groups[gKey].push(d);
+      const att = d.attendant || 'Attendant';
+      const hKey = `${att} (${d.shift}) — ${d.pumpNo}`;
+      if (!handoverGroups[hKey]) handoverGroups[hKey] = [];
+      handoverGroups[hKey].push(d);
       dailyOutByGrade[d.grade] = Math.round(((dailyOutByGrade[d.grade] || 0) + d.meterOut) * 1000) / 1000;
     });
 
-    sumEl.innerHTML = Object.keys(groups).map(gKey => {
-      const rowsHtml = groups[gKey].map(r => {
+    sumEl.innerHTML = Object.keys(handoverGroups).map(hKey => {
+      let groupTotalLiters = 0;
+      let groupGrossPeso = 0;
+
+      const rowsHtml = handoverGroups[hKey].map(r => {
         const prod = this.fuelItems.find(it => it.name.toLowerCase() === r.grade.toLowerCase());
         const estSales = prod ? (r.meterOut * prod.price) : 0;
+        groupTotalLiters += r.meterOut;
+        groupGrossPeso += estSales;
+
         return `
-          <div style="display:grid; grid-template-columns:1.2fr 1fr 1.2fr; font-size:12px; padding:3px 0; border-top:1px dashed #e2e8f0;">
+          <div style="display:grid; grid-template-columns:1.2fr 1fr 1.2fr; font-size:12px; padding:4px 0; border-top:1px dashed #e2e8f0;">
             <span>${r.grade}</span>
             <span style="text-align:right; font-weight:bold;">${r.meterOut.toFixed(2)} L</span>
-            <span style="text-align:right; color:#059669; font-weight:bold;">${formatPeso(estSales)}</span>
+            <span style="text-align:right; color:#0f172a; font-weight:bold;">${formatPeso(estSales)}</span>
           </div>`;
       }).join('');
 
       return `
-        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px; margin-bottom:6px;">
-          <div style="font-size:11px; font-weight:bold; color:#0f172a; margin-bottom:4px;">⛽ ${gKey}</div>
+        <div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:8px;">
+          <div style="font-size:12px; font-weight:bold; color:#0f172a; margin-bottom:5px;">🤝 ${hKey}</div>
           <div style="display:grid; grid-template-columns:1.2fr 1fr 1.2fr; font-size:10px; color:#64748b; padding-bottom:2px;">
             <span>VARIANT</span>
             <span style="text-align:right;">TOTAL OUT</span>
             <span style="text-align:right;">GROSS VALUE</span>
           </div>
           ${rowsHtml}
+          <div style="display:grid; grid-template-columns:1.2fr 1fr 1.2fr; font-size:12px; padding-top:6px; margin-top:4px; border-top:1.5px solid #cbd5e1; font-weight:bold; color:#0f172a;">
+            <span>SUBTOTAL</span>
+            <span style="text-align:right; color:#0284c7;">${groupTotalLiters.toFixed(2)} L</span>
+            <span style="text-align:right; color:#059669;">${formatPeso(groupGrossPeso)}</span>
+          </div>
         </div>`;
     }).join('');
 
-    let grandCashPeso = 0;
+    // 3. Daily Consolidated Handover (Includes Cash POS, Deducts Utang / Bank Transfer / GCash)
+    let grandGrossPeso = 0;
+    let grandNonCashPeso = 0;
+    let grandPostCashPeso = 0;
+
     const lines = Object.keys(dailyOutByGrade).map(gr => {
       const outL = dailyOutByGrade[gr];
-      const posL = Number(this.posLitersByGrade[gr] || 0);
-      const netCashL = Math.max(0, Math.round((outL - posL) * 1000) / 1000);
+      const allPosL = Number(this.posLitersByGrade[gr] || 0);
+      const nonCashL = Number(this.nonCashLitersByGrade[gr] || 0);
+      const nonCashPeso = Number(this.nonCashPesoByGrade[gr] || 0);
       const prod = this.fuelItems.find(it => it.name.toLowerCase() === gr.toLowerCase());
-      const cashPeso = prod ? Math.round((netCashL * prod.price) * 100) / 100 : 0;
-      grandCashPeso += cashPeso;
-      return `<div>• <strong>${gr}:</strong> ${outL.toFixed(2)} L out − ${posL.toFixed(2)} L POS = <strong>${netCashL.toFixed(2)} L (${formatPeso(cashPeso)})</strong></div>`;
+      const price = prod ? prod.price : 0;
+
+      const grossPeso = Math.round((outL * price) * 100) / 100;
+      const netPostCashL = Math.max(0, Math.round((outL - allPosL) * 1000) / 1000);
+      const netPostCashPeso = Math.round((netPostCashL * price) * 100) / 100;
+
+      grandGrossPeso += grossPeso;
+      grandNonCashPeso += nonCashPeso;
+      grandPostCashPeso += netPostCashPeso;
+
+      return `<div>• <strong>${gr}:</strong> ${outL.toFixed(2)} L (${formatPeso(grossPeso)}) ${nonCashL > 0 ? `<span style="color:#dc2626;">− ${nonCashL.toFixed(2)} L Utang/Bank</span>` : ''}</div>`;
     }).join('');
 
-    closeDetails.innerHTML = lines + `<div style="margin-top:6px; padding-top:6px; border-top:1px solid #a7f3d0; font-size:13px;">Total Cash to Post: <strong>${formatPeso(grandCashPeso)}</strong></div>`;
+    const totalCashHandover = Math.max(0, Math.round((grandGrossPeso - grandNonCashPeso) * 100) / 100);
+
+    closeDetails.innerHTML = lines + `
+      <div style="margin-top:6px; padding-top:6px; border-top:1px solid #a7f3d0; font-size:12px;">
+        <div>Total Meter Gross Value: <strong>${formatPeso(grandGrossPeso)}</strong></div>
+        ${grandNonCashPeso > 0 ? `<div style="color:#dc2626;">Less Non-Cash POS (Utang / Bank / GCash): <strong>− ${formatPeso(grandNonCashPeso)}</strong></div>` : ''}
+        <div style="font-size:13px; color:#065f46; margin-top:3px;">💵 Total Cash Handover Expected: <strong>${formatPeso(totalCashHandover)}</strong></div>
+        <div style="font-size:11px; color:#047857;">(Unrecorded Cash to Auto-Post: ${formatPeso(grandPostCashPeso)})</div>
+      </div>`;
+
     closeBox.style.display = 'block';
-    closeBtn.disabled = false;
+    if (closeBtn) closeBtn.disabled = false;
   }
 
   async closeFuelDayNow() {
@@ -516,6 +713,7 @@ class FuelStationManager {
       const msg = await callApi('closePumpDay', {
         clientId: this.app.clientId,
         pin: this.app.auth.activePin,
+        sessionId: this.sessionId,
         date: this.activeShiftDate || this.app.elDate.value
       });
       btn.innerText = "⚡ Close Day & Post Consolidated Sales";
@@ -528,3 +726,4 @@ class FuelStationManager {
     }
   }
 }
+
