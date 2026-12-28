@@ -925,29 +925,41 @@ async saveProduct() {
   }
 }
 
-async deleteProduct(idx, btnEl) {
-  const p = this.products[idx];
-  if (!p || !confirm(`Delete "${p.name}" from your product list?`)) return;
+  async deleteProduct(idx, btnEl) {
+    const p = this.products[idx];
+    if (!p) return;
 
-  if (btnEl) btnEl.disabled = true;
-  try {
-    const res = await callApi('deleteStoreProduct', {
-      clientId: this.app.clientId,
-      ownerPin: this.activeOwnerPin,
-      rowNum: p.rowNum
+    const securityPin = await uiDialog.prompt({
+      icon: '🔐',
+      title: `Delete "${p.name}"?`,
+      message: 'Enter Owner or Trusted Staff PIN to confirm deletion:',
+      inputType: 'password',
+      inputMode: 'numeric',
+      placeholder: 'Enter PIN',
+      okText: 'Delete Item',
+      okColor: '#dc2626'
     });
+    if (securityPin === null || !securityPin.trim()) return;
 
-    if (res && res.items) {
-      localStorage.setItem('pos_offline_cat_' + this.app.clientId, JSON.stringify(res.items));
-      this.app.loadCatalog(res.items);
+    if (btnEl) btnEl.disabled = true;
+    try {
+      const res = await callApi('deleteStoreProduct', {
+        clientId: this.app.clientId,
+        securityPin: securityPin.trim(),
+        rowNum: p.rowNum
+      });
+
+      if (res && res.items) {
+        localStorage.setItem('pos_offline_cat_' + this.app.clientId, JSON.stringify(res.items));
+        this.app.loadCatalog(res.items);
+      }
+      this.app.showStatus(res.message || "🗑️ Deleted!", "#d1fae5", "#065f46");
+      this.refresh();
+    } catch (err) {
+      if (btnEl) btnEl.disabled = false;
+      this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
     }
-    this.app.showStatus(res.message || "🗑️ Deleted!", "#d1fae5", "#065f46");
-    this.refresh();
-  } catch (err) {
-    if (btnEl) btnEl.disabled = false;
-    this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
   }
-}
 
     buildOwnerTankCardHtml() {
     const fuelProds = this.products.filter(p => {
