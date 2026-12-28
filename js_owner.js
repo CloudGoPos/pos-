@@ -892,10 +892,6 @@ class OwnerDashboardManager {
             <input type="number" id="ownerTankCap" step="any" min="0" placeholder="e.g. 4000" style="font-size:12px; padding:6px;">
           </div>
         </div>
-        <div style="margin-bottom:10px; background:#fefce8; padding:8px; border-radius:6px; border:1px solid #fde047;">
-          <label style="font-size:11px; color:#854d0e; font-weight:bold;">🔐 Security PIN (Owner / Trusted Staff) *</label>
-          <input type="password" id="ownerTankPin" inputmode="numeric" maxlength="6" placeholder="Enter PIN" style="margin-top:4px; background:#fff; font-size:12px; padding:6px;">
-        </div>
         <button type="button" id="btnOwnerSaveTank" class="btn-save" style="width:100%; padding:10px; font-size:13px;" onclick="posApp.ownerMgr.saveOwnerTankDelivery()">⛽ Save Tank Update</button>
       </div>
     `;
@@ -920,14 +916,9 @@ class OwnerDashboardManager {
     const mode = document.getElementById('ownerTankMode').value;
     const liters = parseFloat(document.getElementById('ownerTankLiters').value);
     const capacity = parseFloat(document.getElementById('ownerTankCap').value) || 0;
-    const securityPin = document.getElementById('ownerTankPin').value.trim();
 
     if (!grade || isNaN(liters) || liters < 0) {
       this.app.showStatus("⚠️ Enter valid liters.", "#fef3c7", "#92400e");
-      return;
-    }
-    if (!securityPin) {
-      this.app.showStatus("🔐 Enter Owner / Trusted Staff PIN.", "#fef3c7", "#92400e");
       return;
     }
 
@@ -938,7 +929,8 @@ class OwnerDashboardManager {
     try {
       const msg = await callApi('updateTankStock', {
         clientId: this.app.clientId,
-        securityPin, grade, mode, liters, capacity
+        securityPin: this.activeOwnerPin,
+        grade, mode, liters, capacity
       });
       this.app.showStatus(msg, "#d1fae5", "#065f46");
       this.refresh();
@@ -948,6 +940,7 @@ class OwnerDashboardManager {
       this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
     }
   }
+
   renderRetailStocksView(el) {
     if (this.products.length === 0) {
       el.innerHTML = '<p style="font-size:12px; color:#94a3b8; text-align:center; padding:16px; background:#fff; border-radius:8px; border:1px solid #e2e8f0;">No products found. Go to Add New Product tab first.</p>';
@@ -1008,7 +1001,7 @@ class OwnerDashboardManager {
       ${cardsHtml}
     `;
   }
-
+  
   async promptRetailRestock(idx) {
     const p = this.products[idx];
     if (!p) return;
@@ -1020,7 +1013,7 @@ class OwnerDashboardManager {
       inputType: 'number',
       inputMode: 'decimal',
       placeholder: 'e.g. 50',
-      okText: 'Next'
+      okText: 'Add Stock'
     });
     if (qtyStr === null) return;
     const qty = parseFloat(qtyStr);
@@ -1029,21 +1022,10 @@ class OwnerDashboardManager {
       return;
     }
 
-    const pinStr = await uiDialog.prompt({
-      icon: '🔐',
-      title: 'Authorize Stock Update',
-      message: `Enter Owner or Trusted Staff PIN to add +${qty} ${p.unit} to ${p.name}:`,
-      inputType: 'password',
-      inputMode: 'numeric',
-      placeholder: 'Enter PIN',
-      okText: 'Confirm Restock'
-    });
-    if (!pinStr || !pinStr.trim()) return;
-
     try {
       const msg = await callApi('updateRetailStock', {
         clientId: this.app.clientId,
-        securityPin: pinStr.trim(),
+        securityPin: this.activeOwnerPin,
         rowNum: p.rowNum,
         mode: 'add',
         qty: qty
@@ -1054,6 +1036,8 @@ class OwnerDashboardManager {
       this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
     }
   }
+
+
   renderAddProductSubTab() {
     const el = document.getElementById('prodSubAdd');
     if (!el) return;
@@ -1095,12 +1079,6 @@ class OwnerDashboardManager {
             <input type="number" id="prodPriceInput" step="any" min="0" placeholder="0.00">
           </div>
         </div>
-
-        <div style="margin-bottom:10px; background:#fefce8; padding:8px; border-radius:6px; border:1px solid #fde047;">
-          <label style="font-size:11px; color:#854d0e; font-weight:bold;">🔐 Security PIN (Owner / Trusted Staff) *</label>
-          <input type="password" id="prodPinInput" inputmode="numeric" maxlength="6" placeholder="Enter PIN to authorize" style="margin-top:4px; background:#fff;">
-        </div>
-
         <button type="button" id="btnSaveProd" class="btn-save" style="width:100%; padding:10px; font-size:13px;" onclick="posApp.ownerMgr.saveProduct()">💾 Save Product</button>
       </div>
     `;
@@ -1179,7 +1157,6 @@ class OwnerDashboardManager {
     document.getElementById('prodUnitInput').value = isFuel ? 'liter' : 'pcs';
     document.getElementById('prodCostInput').value = '';
     document.getElementById('prodPriceInput').value = '';
-    document.getElementById('prodPinInput').value = '';
     document.getElementById('btnSaveProd').innerText = '💾 Save Product';
   }
 
@@ -1189,26 +1166,20 @@ class OwnerDashboardManager {
     const unit = document.getElementById('prodUnitInput').value.trim() || 'pcs';
     const cost = parseFloat(document.getElementById('prodCostInput').value) || 0;
     const price = parseFloat(document.getElementById('prodPriceInput').value);
-    const securityPin = document.getElementById('prodPinInput').value.trim();
 
     if (!name || isNaN(price) || price < 0) {
       this.app.showStatus("⚠️ Please enter valid item name and selling price.", "#fef3c7", "#92400e");
       return;
     }
-    if (!securityPin) {
-      this.app.showStatus("🔐 Please enter Owner or Trusted Staff PIN.", "#fef3c7", "#92400e");
-      document.getElementById('prodPinInput').focus();
-      return;
-    }
 
     const btn = document.getElementById('btnSaveProd');
     btn.disabled = true;
-    btn.innerText = "Verifying & Saving...";
+    btn.innerText = "Saving...";
 
     try {
       const res = await callApi('saveStoreProduct', {
         clientId: this.app.clientId,
-        securityPin: securityPin,
+        securityPin: this.activeOwnerPin,
         rowNum: this.editingProductRow,
         name, category, unit, cost, price
       });
@@ -1232,23 +1203,20 @@ class OwnerDashboardManager {
     const p = this.products[idx];
     if (!p) return;
 
-    const securityPin = await uiDialog.prompt({
-      icon: '🔐',
+    const ok = await uiDialog.confirm({
+      icon: '🗑️',
       title: `Delete "${p.name}"?`,
-      message: 'Enter Owner or Trusted Staff PIN to confirm deletion:',
-      inputType: 'password',
-      inputMode: 'numeric',
-      placeholder: 'Enter PIN',
-      okText: 'Delete Item',
+      message: 'This item will be permanently removed from your product list.',
+      okText: 'Yes, Delete',
       okColor: '#dc2626'
     });
-    if (securityPin === null || !securityPin.trim()) return;
+    if (!ok) return;
 
     if (btnEl) btnEl.disabled = true;
     try {
       const res = await callApi('deleteStoreProduct', {
         clientId: this.app.clientId,
-        securityPin: securityPin.trim(),
+        securityPin: this.activeOwnerPin,
         rowNum: p.rowNum
       });
 
