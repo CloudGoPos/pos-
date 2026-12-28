@@ -819,8 +819,10 @@ class OwnerDashboardManager {
     <div id="prodListContainer"></div>
   `;
 
-  container.innerHTML = formHtml + searchHtml;
-  this.filterProductsList();
+const tankCardHtml = isFuel ? this.buildOwnerTankCardHtml() : '';
+ container.innerHTML = tankCardHtml + formHtml + searchHtml;
+ this.filterProductsList();
+
 }
 
 filterProductsList() {
@@ -946,6 +948,84 @@ async deleteProduct(idx, btnEl) {
     this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
   }
 }
+
+    buildOwnerTankCardHtml() {
+    const fuelProds = this.products.filter(p => {
+      const u = String(p.unit || '').trim().toLowerCase();
+      const c = String(p.category || '').trim().toLowerCase();
+      return u === 'liter' || u === 'liters' || u === 'l' || c.includes('fuel') || c.includes('gas');
+    });
+
+    const opts = fuelProds.length > 0
+      ? fuelProds.map(f => `<option value="${f.name}">${f.name}</option>`).join('')
+      : '<option value="Unleaded">Unleaded</option>';
+
+    return `
+      <div style="background:#0f172a; color:#fff; padding:12px; border-radius:8px; margin-bottom:14px;">
+        <strong style="font-size:13px; color:#fbbf24; display:block; margin-bottom:8px;">🛢️ Fuel Tank Delivery / Set Stock</strong>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Fuel Variant</label>
+            <select id="ownerTankGrade" style="font-size:12px; padding:6px;">${opts}</select>
+          </div>
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Action</label>
+            <select id="ownerTankMode" style="font-size:12px; padding:6px;">
+              <option value="add">+ Add Delivery (L)</option>
+              <option value="set">= Set Exact Stock (L)</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+          <div>
+            <label style="font-size:10px; color:#94a3b8;">Volume (Liters)</label>
+            <input type="number" id="ownerTankLiters" step="any" min="0" placeholder="e.g. 2000" style="font-size:12px; padding:6px;">
+          </div>
+          <div>
+            <label style="font-size:10px; color:#fbbf24;">🔐 Security PIN</label>
+            <input type="password" id="ownerTankPin" inputmode="numeric" maxlength="6" placeholder="Owner / Trusted PIN" style="font-size:12px; padding:6px;">
+          </div>
+        </div>
+        <button type="button" id="btnOwnerSaveTank" class="btn-save" style="width:100%; padding:9px; font-size:12px;" onclick="posApp.ownerMgr.saveOwnerTankDelivery()">⛽ Update Tank Stock</button>
+      </div>
+    `;
+  }
+
+  async saveOwnerTankDelivery() {
+    const grade = document.getElementById('ownerTankGrade').value;
+    const mode = document.getElementById('ownerTankMode').value;
+    const liters = parseFloat(document.getElementById('ownerTankLiters').value);
+    const securityPin = document.getElementById('ownerTankPin').value.trim();
+
+    if (!grade || isNaN(liters) || liters < 0) {
+      this.app.showStatus("⚠️ Enter valid liters.", "#fef3c7", "#92400e");
+      return;
+    }
+    if (!securityPin) {
+      this.app.showStatus("🔐 Enter Owner / Trusted Staff PIN.", "#fef3c7", "#92400e");
+      return;
+    }
+
+    const btn = document.getElementById('btnOwnerSaveTank');
+    btn.disabled = true;
+    btn.innerText = "Updating Tank...";
+
+    try {
+      const msg = await callApi('updateTankStock', {
+        clientId: this.app.clientId,
+        securityPin, grade, mode, liters
+      });
+      document.getElementById('ownerTankLiters').value = '';
+      document.getElementById('ownerTankPin').value = '';
+      this.app.showStatus(msg, "#d1fae5", "#065f46");
+    } catch (err) {
+      this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
+    } finally {
+      btn.disabled = false;
+      btn.innerText = "⛽ Update Tank Stock";
+    }
+  }
+
 
 
 }
