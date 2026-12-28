@@ -843,24 +843,17 @@ class OwnerDashboardManager {
       const pct = Math.min(100, Math.max(0, Math.round((t.estRemaining / cap) * 100)));
 
       return `
-        <div style="background:${theme.bg}; border:1.5px solid ${theme.border}; border-radius:12px; padding:10px 8px; text-align:center; display:flex; flex-direction:column; align-items:center;">
+        <div style="background:${theme.bg}; border:1.5px solid ${theme.border}; border-radius:12px; padding:10px 6px; text-align:center; display:flex; flex-direction:column; align-items:center;">
           <strong style="font-size:12px; color:${theme.text}; margin-bottom:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%;">${t.grade}</strong>
-          <div style="width:46px; height:84px; border:2.5px solid ${theme.border}; border-radius:10px; background:#ffffff; position:relative; overflow:hidden; margin-bottom:6px;">
+          <div style="width:44px; height:80px; border:2.5px solid ${theme.border}; border-radius:10px; background:#ffffff; position:relative; overflow:hidden; margin-bottom:6px;">
             <div style="position:absolute; bottom:0; left:0; right:0; height:${pct}%; background:${theme.fill}; transition:height 0.4s;"></div>
-            <span style="position:relative; z-index:2; font-size:11px; font-weight:bold; color:#0f172a; line-height:80px; text-shadow:0 0 3px #fff;">${pct}%</span>
+            <span style="position:relative; z-index:2; font-size:11px; font-weight:bold; color:#0f172a; line-height:76px; text-shadow:0 0 3px #fff;">${pct}%</span>
           </div>
           <strong style="font-size:12px; color:#0f172a;">${t.estRemaining.toLocaleString()} L</strong>
           <small style="font-size:10px; color:#64748b;">of ${cap.toLocaleString()} L</small>
         </div>
       `;
     }).join('');
-
-    const plusBtnHtml = `
-      <button type="button" style="background:#f8fafc; border:2px dashed #94a3b8; border-radius:12px; padding:10px 8px; display:flex; flex-direction:column; align-items:center; justify-content:center; cursor:pointer; min-height:155px;" onclick="posApp.ownerMgr.switchProductSubTab('add')">
-        <span style="font-size:26px; color:#475569; line-height:1;">+</span>
-        <strong style="font-size:11px; color:#475569; margin-top:6px;">Add Variant</strong>
-      </button>
-    `;
 
     const opts = this.tankList.length > 0
       ? this.tankList.map(t => `<option value="${t.grade}">${t.grade}</option>`).join('')
@@ -882,7 +875,7 @@ class OwnerDashboardManager {
             </select>
           </div>
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
           <div>
             <label id="ownerTankVolLabel" style="font-size:11px; color:#475569;">Liters to Refill *</label>
             <input type="number" id="ownerTankLiters" step="any" min="0" placeholder="e.g. 2000" style="font-size:12px; padding:6px;">
@@ -897,9 +890,8 @@ class OwnerDashboardManager {
     `;
 
     el.innerHTML = `
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(95px, 1fr)); gap:8px; margin-bottom:12px;">
+      <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:12px;">
         ${tanksHtml}
-        ${plusBtnHtml}
       </div>
       ${refillFormHtml}
     `;
