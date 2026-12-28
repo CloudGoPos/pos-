@@ -366,67 +366,104 @@
     </div>
   </div>
 
-    <!-- 10. Fuel Shift Pump Meter Reading Modal -->
+    <!-- 10. Fuel Shift Pump Meter Reading Modal (V2: Tank + Shift Cart + Daily Closing) -->
   <div id="pumpMeterModal" class="modal-overlay" style="z-index:1030;">
-    <div class="return-box">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <h3 style="margin:0; font-size:16px; color:#0f172a;">⛽ Pump Shift Meter Reading</h3>
+    <div class="return-box" style="max-width:480px; max-height:90vh; overflow-y:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h3 style="margin:0; font-size:16px; color:#0f172a;">⛽ Fuel Tank &amp; Shift Manager</h3>
         <button type="button" class="cart-del" onclick="posApp.fuelMgr.closePumpModal()">✕</button>
       </div>
 
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px;">
-        <div>
-          <label for="pumpSelectNo">Pump #</label>
-          <select id="pumpSelectNo" onchange="posApp.fuelMgr.onPumpSelectionChange()">
-            <option value="Pump 1">Pump 1</option>
-            <option value="Pump 2">Pump 2</option>
-            <option value="Pump 3">Pump 3</option>
-            <option value="Pump 4">Pump 4</option>
-          </select>
+      <!-- A. MINI TANK DASHBOARD -->
+      <div style="background:#0f172a; color:#fff; border-radius:10px; padding:10px 12px; margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <span style="font-size:11px; font-weight:bold; color:#fbbf24; text-transform:uppercase;">🛢️ Mini Tank Dashboard</span>
+          <button type="button" style="background:#1e293b; color:#38bdf8; border:1px solid #334155; border-radius:6px; padding:3px 8px; font-size:10px; font-weight:bold; cursor:pointer;" onclick="posApp.fuelMgr.toggleTankForm()">+ Delivery / Set Tank</button>
         </div>
-        <div>
-          <label for="pumpSelectGrade">Fuel Variant</label>
-          <select id="pumpSelectGrade" onchange="posApp.fuelMgr.onPumpSelectionChange()"></select>
-        </div>
-      </div>
 
-      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px; margin-bottom:10px; display:flex; justify-content:space-between; font-size:12px;">
-        <div>POS Sold (Variant):<br><strong id="pumpPosLitersDisp" style="color:#0284c7; font-size:14px;">0.00 L</strong></div>
-        <div>Meter Dispensed:<br><strong id="pumpDispensedDisp" style="color:#0f172a; font-size:14px;">0.00 L</strong></div>
-        <div style="text-align:right;">Variance:<br><strong id="pumpVarianceDisp" style="font-size:14px;">0.00 L</strong></div>
-      </div>
+        <div id="tankMiniTable" style="font-size:12px;"></div>
 
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px;">
-        <div>
-          <label for="pumpOpeningInput">Opening Meter</label>
-          <input type="number" id="pumpOpeningInput" step="any" placeholder="0.00" oninput="posApp.fuelMgr.calcPumpPreview()">
-        </div>
-        <div>
-          <label for="pumpClosingInput">Closing Meter</label>
-          <input type="number" id="pumpClosingInput" step="any" placeholder="0.00" oninput="posApp.fuelMgr.calcPumpPreview()">
+        <!-- Inline Tank Delivery / Set Stock Form -->
+        <div id="tankUpdateBox" style="display:none; background:#1e293b; padding:8px; border-radius:8px; margin-top:8px; border:1px solid #334155;">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px;">
+            <select id="tankGradeSelect" style="font-size:12px; padding:6px;"></select>
+            <select id="tankModeSelect" style="font-size:12px; padding:6px;">
+              <option value="add">+ Add Delivery (L)</option>
+              <option value="set">= Set Exact Stock (L)</option>
+            </select>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <input type="number" id="tankLitersInput" step="any" min="0" placeholder="Volume in Liters" style="flex:1; font-size:12px; padding:6px;">
+            <button type="button" id="btnSaveTank" class="btn-add-inline" style="padding:6px 12px; font-size:12px;" onclick="posApp.fuelMgr.submitTankUpdate()">Save</button>
+          </div>
         </div>
       </div>
 
-      <div style="margin-bottom:10px;">
-        <label for="pumpNotesInput">Attendant / Shift Notes</label>
-        <input type="text" id="pumpNotesInput" placeholder="e.g. Morning Shift - Carlo">
+      <!-- B. ADD / EDIT SHIFT ENTRY FORM ("Add to Cart" Style) -->
+      <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px; margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <strong id="shiftFormTitle" style="font-size:12px; color:#0f172a;">➕ Add Shift Meter Entry</strong>
+          <button type="button" id="btnCancelShiftEdit" style="display:none; background:#e2e8f0; color:#334155; border:none; border-radius:4px; padding:2px 7px; font-size:10px; cursor:pointer;" onclick="posApp.fuelMgr.resetShiftForm()">Cancel Edit</button>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-bottom:8px;">
+          <div>
+            <label style="font-size:10px;">Shift</label>
+            <select id="pumpSelectShift" style="font-size:12px; padding:6px;">
+              <option value="1st Shift">1st Shift</option>
+              <option value="2nd Shift">2nd Shift</option>
+              <option value="3rd Shift">3rd Shift</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:10px;">Pump #</label>
+            <select id="pumpSelectNo" style="font-size:12px; padding:6px;" onchange="posApp.fuelMgr.onPumpSelectionChange()">
+              <option value="Pump 1">Pump 1</option>
+              <option value="Pump 2">Pump 2</option>
+              <option value="Pump 3">Pump 3</option>
+              <option value="Pump 4">Pump 4</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:10px;">Variant</label>
+            <select id="pumpSelectGrade" style="font-size:12px; padding:6px;" onchange="posApp.fuelMgr.onPumpSelectionChange()"></select>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+          <div>
+            <label style="font-size:10px;">Opening Meter</label>
+            <input type="number" id="pumpOpeningInput" step="any" placeholder="0.00" style="font-size:12px; padding:6px;" oninput="posApp.fuelMgr.calcShiftEntryPreview()">
+          </div>
+          <div>
+            <label style="font-size:10px;">Closing Meter</label>
+            <input type="number" id="pumpClosingInput" step="any" placeholder="0.00" style="font-size:12px; padding:6px;" oninput="posApp.fuelMgr.calcShiftEntryPreview()">
+          </div>
+        </div>
+
+        <div style="display:flex; gap:6px; align-items:center;">
+          <input type="text" id="pumpNotesInput" placeholder="Attendant name (optional)" style="flex:1; font-size:12px; padding:6px;">
+          <button type="button" id="btnAddShiftDraft" class="btn-add-inline" style="padding:7px 12px; font-size:12px; white-space:nowrap;" disabled onclick="posApp.fuelMgr.saveShiftDraft()">+ Add Shift (0.00 L)</button>
+        </div>
       </div>
 
-        <div id="pumpBulkCashBox" style="display:none; background:#ecfdf5; border:1px solid #10b981; border-radius:8px; padding:10px; margin-bottom:10px; text-align:center;">
-        <div style="font-size:11px; color:#065f46; font-weight:bold;">UNRECORDED CASH SALES TO POST:</div>
-        <div id="pumpBulkCashText" style="font-size:15px; font-weight:bold; color:#047857; margin-top:2px;">0.00 L (₱0.00)</div>
+      <!-- C. EDITABLE SHIFT CART LIST -->
+      <div style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase; margin-bottom:4px;">🛒 Today's Shift Entries (Editable)</div>
+      <div id="pumpDraftCartList" style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:4px 10px; margin-bottom:12px; max-height:150px; overflow-y:auto;"></div>
+
+      <!-- D. GROUPED SUMMARY PER SHIFT & PUMP + CONSOLIDATED CLOSING -->
+      <div style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase; margin-bottom:4px;">📊 Shift &amp; Pump Summary</div>
+      <div id="pumpGroupedSummary" style="margin-bottom:10px;"></div>
+
+      <div id="pumpDailyClosingBox" style="display:none; background:#ecfdf5; border:1px solid #10b981; border-radius:8px; padding:10px; margin-bottom:10px;">
+        <div style="font-size:11px; font-weight:bold; color:#065f46; margin-bottom:4px;">⚡ DAILY CONSOLIDATED CLOSING PREVIEW</div>
+        <div id="pumpDailyClosingDetails" style="font-size:12px; color:#047857;"></div>
+        <div style="font-size:10px; color:#059669; margin-top:4px;">*Auto-saves at 12:00 AM midnight, or tap below on the last shift.</div>
       </div>
 
-      <div style="display:flex; gap:8px; margin-bottom:12px;">
-        <button type="button" id="btnSavePumpOnly" class="btn-close" style="flex:1; padding:10px; font-size:12px;" disabled onclick="posApp.fuelMgr.savePumpShift(false)">Log Meter Only</button>
-        <button type="button" id="btnSavePumpBulk" class="btn-save" style="flex:2; padding:10px; font-size:12px;" disabled onclick="posApp.fuelMgr.savePumpShift(true)">⚡ Post Cash &amp; Close Shift</button>
-      </div>
-
-      <div style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase; margin-bottom:6px;">📋 Recent Shift Readings</div>
-      <div id="pumpRecentLogs" class="return-list" style="max-height:150px;"></div>
+      <button type="button" id="btnCloseFuelDay" class="btn-save" style="width:100%; padding:11px; font-size:13px;" disabled onclick="posApp.fuelMgr.closeFuelDayNow()">⚡ Close Day &amp; Post Consolidated Sales</button>
     </div>
   </div>
-
 
   <!-- Modular Frontend Scripts -->
   <script src="js_core.js"></script>
