@@ -543,6 +543,7 @@ class OfflineSyncManager {
     const modal = document.getElementById('offlineQueueModal');
     if (modal) modal.style.display = 'none';
   }
+}
 
   // ============================================================================
 // CUSTOM BRANDED DIALOG HELPER (Replaces generic browser prompt/confirm)
@@ -614,4 +615,4 @@ const uiDialog = {
   }
 };
 
-}
+
