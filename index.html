@@ -266,8 +266,8 @@
             <span class="o-tab-left"><span>🏠</span> Dashboard</span>
           </button>
 
-          <button type="button" class="o-tab" onclick="posApp.ownerMgr.switchTab('recent', this)">
-            <span class="o-tab-left"><span>🧾</span> Recent Sales</span>
+          <button type="button" class="o-tab" onclick="posApp.ownerMgr.switchTab('expenses', this)">
+            <span class="o-tab-left"><span>💸</span> Expenses</span>
           </button>
 
           <button type="button" class="o-tab" onclick="posApp.ownerMgr.switchTab('utang', this)">
@@ -275,8 +275,10 @@
             <span id="utangBadge" class="sb-badge">0</span>
           </button>
 
-       <button type="button" class="o-tab" onclick="posApp.ownerMgr.switchTab('products', this)">📦 Products <span id="ownerProdLowBadge" style="display:none; background:#ef4444; color:#fff; font-size:10px; padding:1px 6px; border-radius:99px; margin-left:4px; font-weight:bold;">0</span></button>
-
+          <button type="button" class="o-tab" onclick="posApp.ownerMgr.switchTab('products', this)">
+            <span class="o-tab-left"><span>📦</span> Products</span>
+            <span id="ownerProdLowBadge" style="display:none; background:#ef4444; color:#fff; font-size:10px; padding:1px 6px; border-radius:99px; font-weight:bold;">0</span>
+          </button>
         </nav>
 
         <div class="sb-footer">
@@ -304,7 +306,7 @@
 
         <div class="owner-content">
           <div id="ownerTabOverview"></div>
-          <div id="ownerTabRecent" style="display:none;"></div>
+          <div id="ownerTabExpenses" style="display:none;"></div>
           <div id="ownerTabUtang" style="display:none;"></div>
           <div id="ownerTabProducts" style="display:none;"></div>
           <div id="ownerTabGuide" style="display:none; height:calc(100vh - 110px);">
@@ -314,6 +316,7 @@
       </div>
     </div>
   </div>
+
 
   <!-- 7. Mark Utang Paid Confirmation Modal -->
   <div id="markPaidModal" class="modal-overlay" style="z-index:1015;">
