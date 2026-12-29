@@ -160,6 +160,12 @@ class OwnerDashboardManager {
     this.activeUtangSubTab = 'unpaid';
     this.pendingCustomer = null;
     this.lastClearancePayload = null;
+
+    this.dashData = null;
+    this.dashSubTab = 'today';
+    this.expCategory = 'Pasahod / Vale';
+    this.expSource = 'Cash';
+
     this.pinModal = document.getElementById('ownerPinModal');
     this.pinInput = document.getElementById('ownerPinInput');
     this.overlay = document.getElementById('ownerOverlay');
@@ -262,7 +268,7 @@ class OwnerDashboardManager {
 
     const titles = {
       overview: '🏠 Dashboard Overview',
-      recent: '🧾 Recent Sales',
+      expenses: '💸 Store Expenses',
       utang: '📒 Utang Tracker',
       products: '📦 Products & Pricing',
       guide: '📖 Owner & Cashier User Guide'
@@ -271,11 +277,11 @@ class OwnerDashboardManager {
     if (titleEl && titles[tabName]) titleEl.innerText = titles[tabName];
 
     document.getElementById('ownerTabOverview').style.display = tabName === 'overview' ? 'block' : 'none';
-    document.getElementById('ownerTabRecent').style.display = tabName === 'recent' ? 'block' : 'none';
+    const expTab = document.getElementById('ownerTabExpenses');
+    if (expTab) expTab.style.display = tabName === 'expenses' ? 'block' : 'none';
     document.getElementById('ownerTabUtang').style.display = tabName === 'utang' ? 'block' : 'none';
     const prodTab = document.getElementById('ownerTabProducts');
     if (prodTab) prodTab.style.display = tabName === 'products' ? 'block' : 'none';
-
 
     const guideTab = document.getElementById('ownerTabGuide');
     if (guideTab) {
@@ -290,7 +296,7 @@ class OwnerDashboardManager {
     this.toggleSidebar(false);
   }
 
-    switchUtangSubTab(sub) {
+  switchUtangSubTab(sub) {
     this.activeUtangSubTab = sub;
     const isUnpaid = sub === 'unpaid';
     const btnUnpaid = document.getElementById('btnUtangSubUnpaid');
@@ -310,98 +316,42 @@ class OwnerDashboardManager {
     if (panePaid) panePaid.style.display = !isUnpaid ? 'block' : 'none';
   }
 
-    render(d) {
+  render(d) {
+    this.dashData = d;
     this.customers = d.consolidatedCustomers || [];
     this.paidCustomers = d.paidCustomers || [];
     this.recentTx = d.recentTx || [];
     this.products = d.products || [];
     this.tankList = d.tankList || [];
     this.updateLowStockBadges();
-    const margin = d.totalSales > 0 ? ((d.totalProfit / d.totalSales) * 100).toFixed(1) + '%' : '0.0%';
-    const mLabel = d.monthLabel || 'Current Month';
 
     document.getElementById('utangBadge').innerText = this.customers.length;
 
-    const todayBannerHtml = `
-      <div style="background:#0f172a; color:#fff; border-radius:10px; padding:12px 14px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; border-left:4px solid #fbbf24;">
-        <div>
-          <span style="display:block; font-size:10px; font-weight:bold; color:#94a3b8; text-transform:uppercase;">📅 Today's Sales</span>
-          <strong style="font-size:18px; color:#fbbf24;">${formatPeso(d.todaySales)}</strong>
-        </div>
-        <div style="text-align:right;">
-          <span style="display:block; font-size:10px; font-weight:bold; color:#94a3b8; text-transform:uppercase;">💰 Today's Profit</span>
-          <strong style="font-size:18px; color:#34d399;">${formatPeso(d.todayProfit)}</strong>
-        </div>
-      </div>
-    `;
+    const overviewEl = document.getElementById('ownerTabOverview');
+    if (overviewEl) {
+      const unpaidBanner = d.hasUtangTab
+        ? `<div style="background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:8px 12px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:11px; font-weight:bold; color:#991b1b;">📒 All-Time Unpaid Utang</span>
+            <strong style="font-size:14px; color:#dc2626;">${formatPeso(d.totalUnpaidAllTime || 0)}</strong>
+           </div>`
+        : '';
 
-    const monthlyKpiHtml = `
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <span style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase;">📊 Monthly Summary</span>
-        <span style="background:#e2e8f0; color:#0f172a; padding:3px 9px; border-radius:99px; font-size:11px; font-weight:bold;">${mLabel}</span>
-      </div>
-      <div class="kpi-grid">
-        <div class="kpi-card hero" style="border-top-color:#1e3a8a;">
-          <span>Total Sales</span>
-          <strong>${formatPeso(d.totalSales)}</strong>
+      const subTabsHtml = `
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; background:#e2e8f0; padding:4px; border-radius:8px; margin-bottom:12px;">
+          <button type="button" class="dash-sub-btn" data-sub="today" style="padding:8px 4px; font-size:12px; font-weight:bold; border:none; border-radius:6px; cursor:pointer;" onclick="posApp.ownerMgr.switchDashSubTab('today')">📅 Today</button>
+          <button type="button" class="dash-sub-btn" data-sub="monthly" style="padding:8px 4px; font-size:12px; font-weight:bold; border:none; border-radius:6px; cursor:pointer;" onclick="posApp.ownerMgr.switchDashSubTab('monthly')">📆 Monthly</button>
         </div>
-        <div class="kpi-card hero" style="border-top-color:#059669;">
-          <span>Net Profit (${margin})</span>
-          <strong style="color:#059669;">${formatPeso(d.totalProfit)}</strong>
-        </div>
-        <div class="kpi-card sub" style="border-top-color:#0f766e;">
-          <span>Cash Sales</span>
-          <strong>${formatPeso(d.cashSales)}</strong>
-        </div>
-        <div class="kpi-card sub" style="border-top-color:#0284c7;">
-          <span>GCash / Bank</span>
-          <strong>${formatPeso(d.digitalSales)}</strong>
-        </div>
-        <div class="kpi-card sub" style="border-top-color:#dc2626;">
-          <span>Month Utang</span>
-          <strong style="color:#dc2626;">${formatPeso(d.monthUtang)}</strong>
-        </div>
-      </div>
-    `;
+        <div id="dashSubToday"></div>
+        <div id="dashSubMonthly" style="display:none;"></div>
+      `;
 
-    const maxCat = d.categories.length > 0 ? d.categories[0].sales : 1;
-    const catHtml = d.categories.length === 0 ? '<p style="font-size:12px; color:#94a3b8;">No sales recorded this month.</p>' :
-      d.categories.map(c => {
-        const pct = Math.max(5, Math.round((c.sales / maxCat) * 100));
-        return `<div class="bar-row">
-          <div class="bar-meta"><strong>${c.name}</strong><span>${formatPeso(c.sales)}</span></div>
-          <div class="bar-track"><div class="bar-fill" style="width:${pct}%;"></div></div>
-        </div>`;
-      }).join('');
+      overviewEl.innerHTML = unpaidBanner + subTabsHtml;
+      this.renderTodayDashView(d);
+      this.renderMonthlyShellView(d);
+      this.switchDashSubTab(this.dashSubTab || 'today');
+    }
 
-    const topHtml = d.topItems.length === 0 ? '<p style="font-size:12px; color:#94a3b8;">No items sold yet.</p>' :
-      d.topItems.map((it, i) => `
-        <div class="ret-item">
-          <div><strong>#${i + 1} ${it.name}</strong><br><small style="color:#64748b;">Sold: ${Number(Number(it.qty || 0).toFixed(2))} ${it.unit} | Profit: ${formatPeso(it.profit)}</small></div>
-          <strong style="color:#0f172a;">${formatPeso(it.sales)}</strong>
-        </div>
-      `).join('');
-
-    document.getElementById('ownerTabOverview').innerHTML = `
-      ${todayBannerHtml}
-      ${monthlyKpiHtml}
-      <h4 style="margin:0 0 10px; font-size:13px; color:#0f172a;">📦 Sales Share per Category (${mLabel})</h4>
-      <div style="background:#fff; padding:12px; border-radius:8px; border:1px solid #e2e8f0; margin-bottom:16px;">${catHtml}</div>
-      <h4 style="margin:0 0 8px; font-size:13px; color:#0f172a;">🏆 Top Selling Items (${mLabel})</h4>
-      <div style="background:#fff; padding:4px 12px; border-radius:8px; border:1px solid #e2e8f0;">${topHtml}</div>
-    `;
-
-    const allTimeUtangBanner = `
-      <div class="kpi-card" style="border-top-color:#dc2626; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
-        <div>
-          <span>Unpaid Utang (All-Time)</span>
-          <strong style="font-size:20px; color:#dc2626;">${formatPeso(d.hasUtangTab ? d.totalUnpaidAllTime : d.monthUtang)}</strong>
-        </div>
-        <span style="background:#fee2e2; color:#b91c1c; padding:4px 10px; border-radius:99px; font-size:11px; font-weight:bold;">
-          ${this.customers.length} Customer(s)
-        </span>
-      </div>
-    `;
+    this.renderExpensesTab(d);
     if (!d.hasUtangTab) {
       document.getElementById('ownerTabUtang').innerHTML = '<p style="font-size:12px; color:#64748b; text-align:center; padding:20px;">Utang Tracker is not activated for this store.</p>';
     } else {
@@ -504,109 +454,317 @@ class OwnerDashboardManager {
       this.switchUtangSubTab(this.activeUtangSubTab || 'unpaid');
     }
 
-   
-    const todayBreakdownHtml = `
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <span style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase;">📅 Today's Transactions Breakdown</span>
-        <span style="background:#0f172a; color:#fbbf24; padding:3px 9px; border-radius:99px; font-size:11px; font-weight:bold;">Total: ${formatPeso(d.todaySales)}</span>
+    this.renderProductsTab();
+  }
+
+  switchDashSubTab(sub) {
+    this.dashSubTab = sub;
+    document.querySelectorAll('.dash-sub-btn').forEach(btn => {
+      const active = btn.getAttribute('data-sub') === sub;
+      btn.style.background = active ? '#0f172a' : 'transparent';
+      btn.style.color = active ? '#ffffff' : '#475569';
+    });
+    const tEl = document.getElementById('dashSubToday');
+    const mEl = document.getElementById('dashSubMonthly');
+    if (tEl) tEl.style.display = sub === 'today' ? 'block' : 'none';
+    if (mEl) mEl.style.display = sub === 'monthly' ? 'block' : 'none';
+  }
+
+  renderTodayDashView(d) {
+    const el = document.getElementById('dashSubToday');
+    if (!el) return;
+
+    const todayExp = Number(d.todayExpenses || 0);
+    const todayCashExp = Number(d.todayCashExpenses || 0);
+    const trueNetToday = Math.round((Number(d.todayProfit || 0) - todayExp) * 100) / 100;
+    const expectedCashToday = Math.max(0, Math.round((Number(d.todayCash || 0) - todayCashExp) * 100) / 100);
+    const netColor = trueNetToday >= 0 ? '#059669' : '#dc2626';
+
+    el.innerHTML = `
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span>Today's Sales</span>
+          <strong>${formatPeso(d.todaySales || 0)}</strong>
+        </div>
+        <div class="kpi-card">
+          <span>Gross Profit</span>
+          <strong class="profit">${formatPeso(d.todayProfit || 0)}</strong>
+        </div>
+        <div class="kpi-card">
+          <span>Today's Expenses</span>
+          <strong style="color:#dc2626;">− ${formatPeso(todayExp)}</strong>
+        </div>
+        <div class="kpi-card" style="background:#f0fdf4; border-color:#86efac;">
+          <span style="color:#166534;">True Net Income</span>
+          <strong style="color:${netColor};">${formatPeso(trueNetToday)}</strong>
+        </div>
       </div>
-      <div class="kpi-grid" style="margin-bottom:14px;">
-        <div class="kpi-card sub" style="border-top-color:#059669;">
-          <span>Cash (Today)</span>
-          <strong style="color:#059669;">${formatPeso(d.todayCash)}</strong>
+
+      <div style="background:#0f172a; color:#fff; border-radius:10px; padding:12px; margin-bottom:12px;">
+        <div style="font-size:10px; color:#94a3b8; text-transform:uppercase;">💵 Expected Cash in Drawer (Today)</div>
+        <strong style="font-size:18px; color:#34d399; display:block; margin-top:2px;">${formatPeso(expectedCashToday)}</strong>
+        <div style="font-size:11px; color:#cbd5e1; margin-top:4px;">
+          Cash Sales: ${formatPeso(d.todayCash || 0)} ${todayCashExp > 0 ? `− Cash Expenses: ${formatPeso(todayCashExp)}` : ''}
         </div>
-        <div class="kpi-card sub" style="border-top-color:#0284c7;">
-          <span>GCash / Bank</span>
-          <strong style="color:#1d4ed8;">${formatPeso(d.todayDigital)}</strong>
-        </div>
-        <div class="kpi-card sub" style="border-top-color:#dc2626;">
-          <span>Utang (Today)</span>
-          <strong style="color:#dc2626;">${formatPeso(d.todayUtang)}</strong>
-        </div>
+      </div>
+
+      <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; font-size:12px;">
+        <div style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase; margin-bottom:6px;">Payment Breakdown (Today)</div>
+        <div class="ret-item"><span>💵 Cash Sales</span><strong>${formatPeso(d.todayCash || 0)}</strong></div>
+        <div class="ret-item"><span>📱 GCash / Bank</span><strong>${formatPeso(d.todayDigital || 0)}</strong></div>
+        <div class="ret-item"><span>📒 Utang (Credit)</span><strong style="color:#dc2626;">${formatPeso(d.todayUtang || 0)}</strong></div>
       </div>
     `;
+  }
+  renderMonthlyShellView(d) {
+    const el = document.getElementById('dashSubMonthly');
+    if (!el) return;
 
-    // I-group ang Latest Transaction Logs per OR Number
-    const orGroupMap = {};
-    const groupedList = [];
-    (d.recentTx || []).forEach((t, idx) => {
-      const orNo = String(t.orNo || '').trim();
-      const hasValidOr = orNo && orNo !== 'N/A' && orNo !== 'No OR';
-      const groupKey = hasValidOr ? orNo : `NO_OR_${idx}`;
+    const months = d.availableMonths || [d.currMonthPrefix || ''];
+    const optsHtml = months.map(ym => {
+      if (!ym) return '';
+      const parts = ym.split('-');
+      const label = new Date(Number(parts[0]), Number(parts[1]) - 1, 1)
+        .toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      const isCurr = ym === d.currMonthPrefix;
+      return `<option value="${ym}">${label}${isCurr ? ' (Current)' : ''}</option>`;
+    }).join('');
 
-      if (!orGroupMap[groupKey]) {
-        orGroupMap[groupKey] = {
-          orNo: hasValidOr ? orNo : 'No OR',
-          date: t.date || '',
-          payment: String(t.payment || 'Cash').trim(),
-          remarks: t.remarks || 'Walk-in',
-          totalSales: 0,
-          totalProfit: 0,
-          items: []
-        };
-        groupedList.push(orGroupMap[groupKey]);
-      }
+    el.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; background:#fff; padding:8px 10px; border-radius:8px; border:1px solid #cbd5e1;">
+        <span style="font-size:11px; font-weight:bold; color:#475569;">📅 Viewing Month:</span>
+        <select id="ownerMonthSelector" style="width:175px; font-size:12px; padding:5px 8px;" onchange="posApp.ownerMgr.onMonthSelectChange()">${optsHtml}</select>
+      </div>
+      <div id="monthlyReportBody"></div>
+    `;
 
-      orGroupMap[groupKey].totalSales += Number(t.total || 0);
-      orGroupMap[groupKey].totalProfit += Number(t.profit || 0);
-      orGroupMap[groupKey].items.unshift({
-        name: t.name || 'Item',
-        qty: Number(t.qty || 0),
-        unit: t.unit || 'pcs',
-        total: Number(t.total || 0)
+    this.renderMonthlyReportContent(d);
+  }
+
+  async onMonthSelectChange() {
+    const sel = document.getElementById('ownerMonthSelector');
+    const bodyEl = document.getElementById('monthlyReportBody');
+    if (!sel || !bodyEl || !this.dashData) return;
+
+    const chosenYm = sel.value;
+    if (chosenYm === this.dashData.currMonthPrefix) {
+      this.renderMonthlyReportContent(this.dashData);
+      return;
+    }
+
+    bodyEl.innerHTML = '<p style="text-align:center; font-size:12px; color:#64748b; padding:16px;">Loading archived report...</p>';
+    try {
+      const rep = await callApi('getPastMonthReport', {
+        clientId: this.app.clientId,
+        ownerPin: this.activeOwnerPin,
+        yearMonth: chosenYm
       });
-    });
-    this.groupedRecentTx = groupedList;
+      this.renderMonthlyReportContent(rep);
+    } catch (err) {
+      bodyEl.innerHTML = `<p style="text-align:center; font-size:12px; color:#dc2626; padding:12px;">${err.message}</p>`;
+    }
+  }
 
-    const recentLogsHtml = this.groupedRecentTx.length === 0 ?
-      '<p style="font-size:12px; color:#94a3b8; text-align:center; padding:16px;">No recent transactions.</p>' :
-      `<div style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase; margin-bottom:8px;">🧾 Latest Transaction Logs (Per OR)</div>` +
-      this.groupedRecentTx.map((g, gIdx) => {
-        const pay = g.payment;
-        let payStyle = 'background:#f1f5f9; color:#334155;';
-        if (pay === 'Utang') {
-          payStyle = 'background:#fee2e2; color:#dc2626;';
-        } else if (pay === 'Cash') {
-          payStyle = 'background:#d1fae5; color:#059669;';
-        } else if (pay === 'GCash' || pay === 'Bank Transfer') {
-          payStyle = 'background:#dbeafe; color:#1d4ed8;';
-        }
+   
 
-        const itemsHtml = g.items.map(it =>
-          `<div style="display:flex; justify-content:space-between; gap:8px; padding:2px 0;">
-            <span>• ${it.name} <span style="color:#64748b;">(${it.qty} ${it.unit})</span></span>
-            <span style="color:#334155; font-weight:bold;">${formatPeso(it.total)}</span>
-          </div>`
-        ).join('');
+  renderMonthlyReportContent(rep) {
+    const bodyEl = document.getElementById('monthlyReportBody');
+    if (!bodyEl) return;
 
-        return `
-          <div style="background:#fff; padding:12px; border-radius:8px; border:1px solid #e2e8f0; margin-bottom:8px;">
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:8px;">
-              <div>
-                <strong style="font-size:13px; color:#0f172a;">${g.orNo}</strong>
-                <span style="${payStyle} padding:2px 7px; border-radius:4px; font-size:10px; font-weight:bold; margin-left:4px; display:inline-block;">${pay}</span><br>
-                <small style="color:#64748b;">${g.date} • ${g.remarks}</small>
-              </div>
-              <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-                <div style="text-align:right;">
-                  <strong style="font-size:14px; color:#0f172a;">${formatPeso(g.totalSales)}</strong><br>
-                  <small style="color:#059669;">Profit: ${formatPeso(g.totalProfit)}</small>
-                </div>
-                <button type="button" class="btn-add" style="padding:6px 9px; font-size:11px;" onclick="posApp.ownerMgr.reprintOrGroup(${gIdx})" title="Reprint Receipt">🖨️</button>
-              </div>
+    const mExp = Number(rep.monthExpenses || 0);
+    const mCashExp = Number(rep.monthCashExpenses || 0);
+    const trueNetMonth = Math.round((Number(rep.totalProfit || 0) - mExp) * 100) / 100;
+    const netCashMonth = Math.max(0, Math.round((Number(rep.cashSales || 0) - mCashExp) * 100) / 100);
+    const netColor = trueNetMonth >= 0 ? '#059669' : '#dc2626';
+
+    const catHtml = (rep.categories || []).length > 0
+      ? rep.categories.map(c => `<div class="ret-item"><span>${c.name}</span><strong>${formatPeso(c.sales)}</strong></div>`).join('')
+      : '<p style="font-size:12px; color:#94a3b8;">No category data.</p>';
+
+    const topHtml = (rep.topItems || []).length > 0
+      ? rep.topItems.map((it, i) => `
+          <div class="ret-item">
+            <div><strong>#${i + 1} ${it.name}</strong><br><small style="color:#64748b;">Sold: ${Number(Number(it.qty || 0).toFixed(2))} ${it.unit} | Profit: ${formatPeso(it.profit)}</small></div>
+            <strong style="color:#0f172a;">${formatPeso(it.sales)}</strong>
+          </div>
+        `).join('')
+      : '<p style="font-size:12px; color:#94a3b8;">No sales recorded for this month.</p>';
+
+    bodyEl.innerHTML = `
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span>Monthly Sales</span>
+          <strong>${formatPeso(rep.totalSales || 0)}</strong>
+        </div>
+        <div class="kpi-card">
+          <span>Gross Profit</span>
+          <strong class="profit">${formatPeso(rep.totalProfit || 0)}</strong>
+        </div>
+        <div class="kpi-card">
+          <span>Monthly Expenses</span>
+          <strong style="color:#dc2626;">− ${formatPeso(mExp)}</strong>
+        </div>
+        <div class="kpi-card" style="background:#f0fdf4; border-color:#86efac;">
+          <span style="color:#166534;">True Net Income</span>
+          <strong style="color:${netColor};">${formatPeso(trueNetMonth)}</strong>
+        </div>
+      </div>
+
+      <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:12px;">
+        <div class="ret-item"><span>💵 Net Cash (After Cash Exp.)</span><strong style="color:#059669;">${formatPeso(netCashMonth)}</strong></div>
+        <div class="ret-item"><span>📱 GCash / Bank</span><strong>${formatPeso(rep.digitalSales || 0)}</strong></div>
+        <div class="ret-item"><span>📒 Utang Issued</span><strong style="color:#dc2626;">${formatPeso(rep.monthUtang || 0)}</strong></div>
+      </div>
+
+      <div style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase; margin-bottom:6px;">Sales by Category</div>
+      <div style="background:#fff; padding:4px 12px; border-radius:8px; border:1px solid #e2e8f0; margin-bottom:12px;">${catHtml}</div>
+
+      <div style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase; margin-bottom:6px;">Top Selling Items</div>
+      <div style="background:#fff; padding:4px 12px; border-radius:8px; border:1px solid #e2e8f0;">${topHtml}</div>
+    `;
+  }
+
+  renderExpensesTab(d) {
+    const el = document.getElementById('ownerTabExpenses');
+    if (!el) return;
+
+    const cats = ['Pasahod / Vale', 'Kuryente / Tubig', 'Supplies / Misc', 'Maintenance'];
+    const catBtns = cats.map(c => {
+      const active = this.expCategory === c;
+      const bg = active ? '#0f172a' : '#f8fafc';
+      const col = active ? '#fbbf24' : '#475569';
+      const bdr = active ? '#0f172a' : '#cbd5e1';
+      return `<button type="button" class="exp-cat-tap" data-cat="${c}" style="padding:7px 4px; font-size:10px; font-weight:bold; border-radius:6px; border:1.5px solid ${bdr}; background:${bg}; color:${col}; cursor:pointer;" onclick="posApp.ownerMgr.selectExpCat('${c}')">${c}</button>`;
+    }).join('');
+
+    const list = d.recentExpenses || [];
+    const listHtml = list.length > 0
+      ? list.map(ex => `
+          <div class="ret-item">
+            <div>
+              <strong>${ex.desc}</strong> <span style="background:#f1f5f9; color:#475569; padding:1px 5px; border-radius:4px; font-size:10px;">${ex.category}</span><br>
+              <small style="color:#64748b;">${ex.date} • Paid via <strong>${ex.source}</strong></small>
             </div>
-            <div style="background:#f8fafc; padding:6px 10px; border-radius:6px; border:1px solid #e2e8f0; font-size:12px; color:#475569;">
-              ${itemsHtml}
+            <div style="display:flex; align-items:center; gap:8px;">
+              <strong style="color:#dc2626;">− ${formatPeso(ex.amount)}</strong>
+              <button type="button" class="btn-void-item" style="padding:4px 7px; font-size:10px;" onclick="posApp.ownerMgr.deleteExpense(${ex.rowNum}, this)">🗑️</button>
             </div>
           </div>
-        `;
-      }).join('');
+        `).join('')
+      : '<p style="font-size:12px; color:#94a3b8; text-align:center; padding:14px;">No expenses recorded this month.</p>';
 
-    document.getElementById('ownerTabRecent').innerHTML = todayBreakdownHtml + recentLogsHtml;
-    this.renderProductsTab();
+    el.innerHTML = `
+      <div style="background:#fff; padding:12px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:12px;">
+        <strong style="font-size:13px; color:#0f172a; display:block; margin-bottom:8px;">💸 Record Store Expense</strong>
 
+        <label style="font-size:10px; color:#475569; display:block; margin-bottom:4px;">1. Select Category:</label>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:8px;">${catBtns}</div>
 
+        <div style="display:grid; grid-template-columns:1fr 1.3fr; gap:8px; margin-bottom:8px;">
+          <div>
+            <label style="font-size:10px; color:#475569;">Amount (₱) *</label>
+            <input type="number" id="expAmountInput" step="any" min="0" placeholder="0.00" style="font-size:13px; padding:7px;">
+          </div>
+          <div>
+            <label style="font-size:10px; color:#475569;">Description / Notes</label>
+            <input type="text" id="expDescInput" placeholder="e.g. Vale ni Carlo / Meralco" style="font-size:12px; padding:7px;">
+          </div>
+        </div>
+
+        <label style="font-size:10px; color:#475569; display:block; margin-bottom:4px;">2. Payment Source:</label>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px;">
+          <button type="button" class="exp-src-tap" data-src="Cash" style="padding:7px; font-size:11px; font-weight:bold; border-radius:6px; border:1.5px solid #0f172a; background:#0f172a; color:#fbbf24; cursor:pointer;" onclick="posApp.ownerMgr.selectExpSource('Cash')">💵 Cash Drawer</button>
+          <button type="button" class="exp-src-tap" data-src="GCash / Bank" style="padding:7px; font-size:11px; font-weight:bold; border-radius:6px; border:1.5px solid #cbd5e1; background:#f8fafc; color:#475569; cursor:pointer;" onclick="posApp.ownerMgr.selectExpSource('GCash / Bank')">📱 GCash / Bank</button>
+        </div>
+
+        <button type="button" id="btnSaveExpense" class="btn-save" style="width:100%; padding:10px; font-size:13px;" onclick="posApp.ownerMgr.saveExpense()">💾 Save Expense</button>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <span style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase;">This Month's Expenses (${list.length})</span>
+        <strong style="font-size:12px; color:#dc2626;">Total: ${formatPeso(d.monthExpenses || 0)}</strong>
+      </div>
+      <div style="background:#fff; padding:4px 12px; border-radius:8px; border:1px solid #e2e8f0;">${listHtml}</div>
+    `;
   }
+
+  selectExpCat(cat) {
+    this.expCategory = cat;
+    document.querySelectorAll('.exp-cat-tap').forEach(btn => {
+      const active = btn.getAttribute('data-cat') === cat;
+      btn.style.background = active ? '#0f172a' : '#f8fafc';
+      btn.style.color = active ? '#fbbf24' : '#475569';
+      btn.style.borderColor = active ? '#0f172a' : '#cbd5e1';
+    });
+  }
+
+  selectExpSource(src) {
+    this.expSource = src;
+    document.querySelectorAll('.exp-src-tap').forEach(btn => {
+      const active = btn.getAttribute('data-src') === src;
+      btn.style.background = active ? '#0f172a' : '#f8fafc';
+      btn.style.color = active ? '#fbbf24' : '#475569';
+      btn.style.borderColor = active ? '#0f172a' : '#cbd5e1';
+    });
+  }
+
+  async saveExpense() {
+    const amount = parseFloat((document.getElementById('expAmountInput') || {}).value);
+    const desc = ((document.getElementById('expDescInput') || {}).value || '').trim();
+    if (isNaN(amount) || amount <= 0) {
+      this.app.showStatus("⚠️ Enter valid expense amount.", "#fef3c7", "#92400e");
+      return;
+    }
+
+    const btn = document.getElementById('btnSaveExpense');
+    btn.disabled = true;
+    btn.innerText = "Saving...";
+
+    try {
+      const msg = await callApi('saveStoreExpense', {
+        clientId: this.app.clientId,
+        ownerPin: this.activeOwnerPin,
+        date: this.app.elDate.value,
+        category: this.expCategory,
+        desc: desc || this.expCategory,
+        amount: amount,
+        source: this.expSource
+      });
+      this.app.showStatus(msg, "#d1fae5", "#065f46");
+      this.refresh();
+    } catch (err) {
+      btn.disabled = false;
+      btn.innerText = "💾 Save Expense";
+      this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
+    }
+  }
+
+  async deleteExpense(rowNum, btnEl) {
+    const ok = await uiDialog.confirm({
+      icon: '🗑️',
+      title: 'Delete Expense?',
+      message: 'Remove this expense record and recalculate True Net Income?',
+      okText: 'Yes, Delete',
+      okColor: '#dc2626'
+    });
+    if (!ok) return;
+
+    if (btnEl) btnEl.disabled = true;
+    try {
+      const msg = await callApi('deleteStoreExpense', {
+        clientId: this.app.clientId,
+        ownerPin: this.activeOwnerPin,
+        rowNum: rowNum
+      });
+      this.app.showStatus(msg, "#d1fae5", "#065f46");
+      this.refresh();
+    } catch (err) {
+      if (btnEl) btnEl.disabled = false;
+      this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
+    }
+  }
+
+  
 
   openPayModal(custIdx, orIdx) {
     const c = this.customers[custIdx];
@@ -1383,36 +1541,6 @@ class OwnerDashboardManager {
     if (lbl) lbl.innerText = mode === 'set' ? 'Exact Current Liters *' : 'Liters to Refill *';
   }
 
-  async saveOwnerTankDelivery() {
-    const grade = document.getElementById('ownerTankGrade').value;
-    const mode = document.getElementById('ownerTankMode').value;
-    const liters = parseFloat(document.getElementById('ownerTankLiters').value);
-    const capacity = parseFloat(document.getElementById('ownerTankCap').value) || 0;
-
-    if (!grade || isNaN(liters) || liters < 0) {
-      this.app.showStatus("⚠️ Enter valid liters.", "#fef3c7", "#92400e");
-      return;
-    }
-
-    const btn = document.getElementById('btnOwnerSaveTank');
-    btn.disabled = true;
-    btn.innerText = "Updating Tank...";
-
-    try {
-      const msg = await callApi('updateTankStock', {
-        clientId: this.app.clientId,
-        securityPin: this.activeOwnerPin,
-        grade, mode, liters, capacity
-      });
-      this.app.showStatus(msg, "#d1fae5", "#065f46");
-      this.refresh();
-    } catch (err) {
-      btn.disabled = false;
-      btn.innerText = "⛽ Save Tank Update";
-      this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
-    }
-  }
-
     // ==========================================================================
   // RETAIL STOCKS VIEW (FLOATING MODAL + WEIGHTED AVG COST & PROFIT PREVIEW)
   // ==========================================================================
@@ -2040,74 +2168,6 @@ async saveRetailRestock() {
           </div>
         `;
       }).join('') + `</div>`;
-  }
-
-  editProduct(idx) {
-    const p = this.products[idx];
-    if (!p) return;
-    this.switchProductSubTab('add');
-    this.editingProductRow = p.rowNum;
-    document.getElementById('prodFormTitle').innerText = `✏️ Editing: ${p.name}`;
-    document.getElementById('btnCancelEditProd').style.display = 'inline-block';
-    document.getElementById('prodNameInput').value = p.name;
-    document.getElementById('prodCatInput').value = p.category;
-    document.getElementById('prodUnitInput').value = p.unit;
-    document.getElementById('prodCostInput').value = p.cost;
-    document.getElementById('prodPriceInput').value = p.price;
-    document.getElementById('btnSaveProd').innerText = '💾 Update Product';
-    document.getElementById('ownerBody').scrollTop = 0;
-  }
-
-  resetProductForm() {
-    const isFuel = window.APP_CONFIG && window.APP_CONFIG.businessType === 'Fuel';
-    this.editingProductRow = 0;
-    document.getElementById('prodFormTitle').innerText = '➕ Add New Product';
-    document.getElementById('btnCancelEditProd').style.display = 'none';
-    document.getElementById('prodNameInput').value = '';
-    document.getElementById('prodCatInput').value = isFuel ? 'Fuel' : 'General';
-    document.getElementById('prodUnitInput').value = isFuel ? 'liter' : 'pcs';
-    document.getElementById('prodCostInput').value = '';
-    document.getElementById('prodPriceInput').value = '';
-    document.getElementById('btnSaveProd').innerText = '💾 Save Product';
-  }
-
-  async saveProduct() {
-    const name = document.getElementById('prodNameInput').value.trim();
-    const category = document.getElementById('prodCatInput').value.trim() || 'General';
-    const unit = document.getElementById('prodUnitInput').value.trim() || 'pcs';
-    const cost = parseFloat(document.getElementById('prodCostInput').value) || 0;
-    const price = parseFloat(document.getElementById('prodPriceInput').value);
-
-    if (!name || isNaN(price) || price < 0) {
-      this.app.showStatus("⚠️ Please enter valid item name and selling price.", "#fef3c7", "#92400e");
-      return;
-    }
-
-    const btn = document.getElementById('btnSaveProd');
-    btn.disabled = true;
-    btn.innerText = "Saving...";
-
-    try {
-      const res = await callApi('saveStoreProduct', {
-        clientId: this.app.clientId,
-        securityPin: this.activeOwnerPin,
-        rowNum: this.editingProductRow,
-        name, category, unit, cost, price
-      });
-
-      btn.disabled = false;
-      this.resetProductForm();
-      if (res && res.items) {
-        localStorage.setItem('pos_offline_cat_' + this.app.clientId, JSON.stringify(res.items));
-        this.app.loadCatalog(res.items);
-      }
-      this.app.showStatus(res.message || "✅ Product saved!", "#d1fae5", "#065f46");
-      this.refresh();
-    } catch (err) {
-      btn.disabled = false;
-      btn.innerText = this.editingProductRow ? '💾 Update Product' : '💾 Save Product';
-      this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
-    }
   }
 
   async deleteProduct(idx, btnEl) {
