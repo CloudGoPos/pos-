@@ -1621,6 +1621,7 @@ async saveRetailRestock() {
       btn.innerText = "💾 Save Physical Count";
       this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
     }
+}
 
 
   renderAddProductSubTab() {
