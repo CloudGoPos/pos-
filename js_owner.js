@@ -1354,27 +1354,38 @@ class OwnerDashboardManager {
 
       <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px; margin-bottom:8px;">
         <div style="margin-bottom:6px;">
-          <input type="text" id="brSearchItem" list="brProdDatalist" placeholder="🔍 Search product name..." style="font-size:12px; padding:6px; background:#fff;" oninput="posApp.ownerMgr.onBatchRetailItemSelect()">
+          <label style="font-size:10px; color:#475569;">Select Product *</label>
+          <input type="text" id="brSearchItem" list="brProdDatalist" placeholder="🔍 Search product name..." style="font-size:12px; padding:6px; background:#fff; margin-top:2px;" oninput="posApp.ownerMgr.onBatchRetailItemSelect()">
           <datalist id="brProdDatalist">${datalistOpts}</datalist>
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:6px; align-items:center;">
-          <input type="number" id="brAddQty" step="any" min="0" placeholder="Qty" style="font-size:12px; padding:6px; background:#fff;">
-          <input type="number" id="brAddCost" step="any" min="0" placeholder="Cost (₱)" style="font-size:12px; padding:6px; background:#fff;">
-          <button type="button" class="btn-add-inline" style="padding:6px 10px; font-size:12px;" onclick="posApp.ownerMgr.addBatchRetailItem()">+ Add</button>
+        <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:6px; align-items:end;">
+          <div>
+            <label style="font-size:10px; color:#475569;">Incoming Qty *</label>
+            <input type="number" id="brAddQty" step="any" min="0" placeholder="e.g. 50" style="font-size:12px; padding:6px; background:#fff; margin-top:2px;">
+          </div>
+          <div>
+            <label style="font-size:10px; color:#475569;">Supplier Cost (₱)</label>
+            <input type="number" id="brAddCost" step="any" min="0" placeholder="₱ / unit" style="font-size:12px; padding:6px; background:#fff; margin-top:2px;">
+          </div>
+          <button type="button" class="btn-add-inline" style="padding:7px 10px; font-size:12px;" onclick="posApp.ownerMgr.addBatchRetailItem()">+ Add</button>
         </div>
       </div>
 
       <div id="brCartList" style="max-height:130px; overflow-y:auto; margin-bottom:8px;"></div>
 
-      <div style="display:grid; grid-template-columns:1.1fr 1fr; gap:6px; align-items:end; margin-bottom:8px;">
+      <div style="display:grid; grid-template-columns:1.1fr 1fr; gap:6px; align-items:end; margin-bottom:4px;">
         <div>
           <label style="font-size:10px; color:#475569; font-weight:bold;">🚛 Delivery Fee (₱)</label>
-          <input type="number" id="brFreightTotal" step="any" min="0" placeholder="e.g. 1000" style="font-size:12px; padding:6px;" oninput="posApp.ownerMgr.calcBatchRetailPreview()">
+          <input type="number" id="brFreightTotal" step="any" min="0" placeholder="e.g. 1000" style="font-size:12px; padding:6px; margin-top:2px;" oninput="posApp.ownerMgr.calcBatchRetailPreview()">
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px;">
-          <button type="button" class="br-split-tap" data-split="value" style="padding:6px 2px; font-size:10px; font-weight:bold; border-radius:6px; border:1.5px solid #0f172a; background:#0f172a; color:#fbbf24; cursor:pointer;" onclick="posApp.ownerMgr.setBatchRetailSplit('value')">By Value</button>
-          <button type="button" class="br-split-tap" data-split="qty" style="padding:6px 2px; font-size:10px; font-weight:bold; border-radius:6px; border:1.5px solid #cbd5e1; background:#f8fafc; color:#475569; cursor:pointer;" onclick="posApp.ownerMgr.setBatchRetailSplit('qty')">Per Qty</button>
+          <button type="button" class="br-split-tap" data-split="value" style="padding:7px 2px; font-size:10px; font-weight:bold; border-radius:6px; border:1.5px solid #0f172a; background:#0f172a; color:#fbbf24; cursor:pointer;" onclick="posApp.ownerMgr.setBatchRetailSplit('value')">By Value</button>
+          <button type="button" class="br-split-tap" data-split="qty" style="padding:7px 2px; font-size:10px; font-weight:bold; border-radius:6px; border:1.5px solid #cbd5e1; background:#f8fafc; color:#475569; cursor:pointer;" onclick="posApp.ownerMgr.setBatchRetailSplit('qty')">Per Qty</button>
         </div>
+      </div>
+
+      <div id="brSplitHelperNote" style="font-size:10px; color:#475569; background:#f1f5f9; padding:5px 8px; border-radius:6px; margin-bottom:8px; line-height:1.35;">
+        💡 <strong>By Value:</strong> Delivery fee is shared based on item price (best for mixed units like sako, box &amp; pcs).
       </div>
 
       <div id="batchRetailPreview" style="display:none; background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:8px 10px; margin-bottom:10px; font-size:11px; color:#166534; max-height:110px; overflow-y:auto;"></div>
@@ -1438,8 +1449,17 @@ class OwnerDashboardManager {
       btn.style.color = active ? '#fbbf24' : '#475569';
       btn.style.borderColor = active ? '#0f172a' : '#cbd5e1';
     });
+
+    const noteEl = document.getElementById('brSplitHelperNote');
+    if (noteEl) {
+      noteEl.innerHTML = mode === 'value'
+        ? '💡 <strong>By Value:</strong> Delivery fee is shared based on item price (best for mixed units like sako, box &amp; pcs).'
+        : '💡 <strong>Per Qty:</strong> Delivery fee is divided equally across total quantity (best when all items have the same unit).';
+    }
+
     this.calcBatchRetailPreview();
   }
+
 
   calcBatchRetailPreview() {
     const listEl = document.getElementById('brCartList');
