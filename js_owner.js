@@ -876,8 +876,90 @@ class OwnerDashboardManager {
     ];
     return extras[idx % extras.length];
   }
+  buildInventoryValuationHtml(isFuel) {
+    let totalCostVal = 0;
+    let totalRetailVal = 0;
 
+    if (isFuel) {
+      this.tankList.forEach(t => {
+        const remL = Math.max(0, Number(t.estRemaining || 0));
+        const prod = this.products.find(p => p.name.toLowerCase() === t.grade.toLowerCase());
+        const cost = prod ? Number(prod.cost || 0) : 0;
+        const price = prod ? Number(prod.price || 0) : 0;
+        totalCostVal += remL * cost;
+        totalRetailVal += remL * price;
+      });
+    } else {
+      this.products.forEach(p => {
+        const stk = Math.max(0, Number(p.stock || 0));
+        totalCostVal += stk * Number(p.cost || 0);
+        totalRetailVal += stk * Number(p.price || 0);
+      });
+    }
+
+    const estProfit = totalRetailVal - totalCostVal;
+
+    return `
+      <div style="background:linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color:#fff; border-radius:10px; padding:10px 12px; margin-bottom:10px; display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div>
+          <div style="font-size:10px; color:#94a3b8; text-transform:uppercase;">💰 Stock Value (At Cost)</div>
+          <strong style="font-size:14px; color:#fbbf24;">${formatPeso(totalCostVal)}</strong>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:10px; color:#94a3b8; text-transform:uppercase;">🏷️ Est. Retail Value</div>
+          <strong style="font-size:14px; color:#34d399;">${formatPeso(totalRetailVal)}</strong>
+          <div style="font-size:10px; color:#cbd5e1;">Est. Margin: +${formatPeso(estProfit)}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  async openDeliveryHistoryModal() {
+    const modal = document.getElementById('ownerStockFloatModal');
+    const titleEl = document.getElementById('floatStockModalTitle');
+    const bodyEl = document.getElementById('floatStockModalBody');
+    if (!modal || !bodyEl) return;
+
+    if (titleEl) titleEl.innerText = '📜 Recent Delivery Logs';
+    bodyEl.innerHTML = '<p style="text-align:center; font-size:12px; color:#64748b; padding:16px;">Loading delivery history...</p>';
+    modal.style.display = 'flex';
+
+    try {
+      const logs = await callApi('getDeliveryLogs', {
+        clientId: this.app.clientId,
+        securityPin: this.activeOwnerPin
+      });
+
+      if (!logs || logs.length === 0) {
+        bodyEl.innerHTML = '<p style="text-align:center; font-size:12px; color:#94a3b8; padding:16px;">No deliveries recorded yet.</p>';
+        return;
+      }
+
+      bodyEl.innerHTML = `
+        <div style="max-height:320px; overflow-y:auto;">
+          ${logs.map(l => `
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px; margin-bottom:6px; font-size:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong style="color:#0f172a;">${l.item} (+${l.qty.toLocaleString()})</strong>
+                <strong style="color:#059669;">${formatPeso(l.totalCost)}</strong>
+              </div>
+              <div style="font-size:11px; color:#475569; margin-top:2px;">
+                🏢 ${l.supplier} • <span style="color:#0284c7;">${l.orNo}</span> • ${l.date}
+              </div>
+              <div style="font-size:10px; color:#64748b; margin-top:2px;">
+                Supplier: ${formatPeso(l.supCost)} ${l.freightUnit > 0 ? `+ Freight: ${formatPeso(l.freightUnit)}` : ''} → <strong>Base Cost: ${formatPeso(l.finalCost)}</strong>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    } catch (err) {
+      bodyEl.innerHTML = `<p style="color:#dc2626; font-size:12px; text-align:center; padding:12px;">${err.message}</p>`;
+    }
+  }
   renderFuelTanksView(el) {
+    const valBanner = this.buildInventoryValuationHtml(true);
+
     const tanksHtml = this.tankList.map((t, idx) => {
       const theme = this.getFuelTankTheme(t.grade, idx);
       const cap = t.capacityLiters > 0 ? t.capacityLiters : Math.max(t.estRemaining, 4000);
@@ -899,13 +981,115 @@ class OwnerDashboardManager {
     }).join('');
 
     el.innerHTML = `
-      <button type="button" class="btn-save" style="width:100%; padding:10px; font-size:12px; margin-bottom:10px; background:#0f172a; color:#fbbf24; border:1.5px solid #f59e0b;" onclick="posApp.ownerMgr.openBatchTankerModal()">🚚 Record Tanker Delivery (+ Auto Freight)</button>
-      <div style="font-size:11px; color:#64748b; margin-bottom:8px; text-align:center;">Or tap an individual tank below to adjust stock / capacity:</div>
+      ${valBanner}
+      <div style="display:grid; grid-template-columns:1.4fr 1fr; gap:6px; margin-bottom:8px;">
+        <button type="button" class="btn-save" style="padding:9px 6px; font-size:11px; background:#0f172a; color:#fbbf24; border:1.5px solid #f59e0b;" onclick="posApp.ownerMgr.openBatchTankerModal()">🚚 Record Delivery</button>
+        <button type="button" class="btn-add" style="padding:9px 6px; font-size:11px; font-weight:bold;" onclick="posApp.ownerMgr.openBatchPumpPriceModal()">🏷️ Pump Prices</button>
+      </div>
+      <div style="margin-bottom:10px;">
+        <button type="button" class="btn-close" style="width:100%; padding:7px; font-size:11px;" onclick="posApp.ownerMgr.openDeliveryHistoryModal()">📜 View Delivery History</button>
+      </div>
+      <div style="font-size:11px; color:#64748b; margin-bottom:8px; text-align:center;">Tap an individual tank below for dipstick audit / capacity:</div>
       <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
         ${tanksHtml}
       </div>
     `;
   }
+
+  openBatchPumpPriceModal() {
+    const modal = document.getElementById('ownerStockFloatModal');
+    const titleEl = document.getElementById('floatStockModalTitle');
+    const bodyEl = document.getElementById('floatStockModalBody');
+    if (!modal || !bodyEl) return;
+
+    const fuelProds = this.products.filter(p => {
+      const u = String(p.unit || '').trim().toLowerCase();
+      const c = String(p.category || '').trim().toLowerCase();
+      return u === 'liter' || u === 'liters' || u === 'l' || c.includes('fuel') || c.includes('gas');
+    });
+
+    if (titleEl) titleEl.innerText = '🏷️ Update Pump Selling Prices';
+    if (fuelProds.length === 0) {
+      bodyEl.innerHTML = '<p style="font-size:12px; color:#dc2626;">No fuel products found.</p>';
+      modal.style.display = 'flex';
+      return;
+    }
+
+    this.fuelPriceList = fuelProds;
+    const rowsHtml = fuelProds.map((fp, idx) => `
+      <div style="display:grid; grid-template-columns:1.1fr 0.9fr 1fr 0.8fr; gap:6px; align-items:center; padding:7px 8px; border-top:1px solid #e2e8f0;">
+        <div>
+          <strong style="font-size:12px; color:#0f172a; display:block;">${fp.name}</strong>
+          <small style="font-size:10px; color:#64748b;">Cost: ${formatPeso(fp.cost)}</small>
+        </div>
+        <span style="font-size:12px; color:#475569;">${formatPeso(fp.price)}</span>
+        <input type="number" id="fpNewPrice_${idx}" value="${fp.price}" step="any" min="0" style="font-size:12px; padding:6px;" oninput="posApp.ownerMgr.calcPumpPricePreview()">
+        <span id="fpMargin_${idx}" style="text-align:right; font-size:11px; font-weight:bold; color:#059669;">+${formatPeso(fp.price - fp.cost)}</span>
+      </div>
+    `).join('');
+
+    bodyEl.innerHTML = `
+      <div style="font-size:11px; color:#64748b; margin-bottom:8px;">Quickly update Tuesday price hikes or rollbacks across all nozzles:</div>
+      <div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; overflow:hidden; margin-bottom:12px;">
+        <div style="display:grid; grid-template-columns:1.1fr 0.9fr 1fr 0.8fr; background:#e2e8f0; padding:6px 8px; font-size:10px; font-weight:bold; color:#334155;">
+          <span>VARIANT</span>
+          <span>OLD ₱/L</span>
+          <span>NEW ₱/L</span>
+          <span style="text-align:right;">PROFIT</span>
+        </div>
+        ${rowsHtml}
+      </div>
+      <button type="button" id="btnSaveBatchFuelPrices" class="btn-save" style="width:100%; padding:11px; font-size:13px;" onclick="posApp.ownerMgr.submitBatchPumpPrices()">💾 Save All Pump Prices</button>
+    `;
+
+    modal.style.display = 'flex';
+    this.calcPumpPricePreview();
+  }
+
+  calcPumpPricePreview() {
+    (this.fuelPriceList || []).forEach((fp, idx) => {
+      const inp = document.getElementById(`fpNewPrice_${idx}`);
+      const mEl = document.getElementById(`fpMargin_${idx}`);
+      if (!inp || !mEl) return;
+      const newP = parseFloat(inp.value) || 0;
+      const diff = Math.round((newP - fp.cost) * 100) / 100;
+      mEl.innerText = (diff >= 0 ? '+' : '') + formatPeso(diff);
+      mEl.style.color = diff >= 0 ? '#059669' : '#dc2626';
+    });
+  }
+
+  async submitBatchPumpPrices() {
+    const updates = [];
+    (this.fuelPriceList || []).forEach((fp, idx) => {
+      const inp = document.getElementById(`fpNewPrice_${idx}`);
+      const newP = parseFloat(inp ? inp.value : 0);
+      if (!isNaN(newP) && newP > 0) {
+        updates.push({ name: fp.name, newPrice: newP });
+      }
+    });
+
+    if (updates.length === 0) return;
+    const btn = document.getElementById('btnSaveBatchFuelPrices');
+    btn.disabled = true;
+    btn.innerText = "Updating Prices...";
+
+    try {
+      const msg = await callApi('batchUpdateFuelPrices', {
+        clientId: this.app.clientId,
+        securityPin: this.activeOwnerPin,
+        updates
+      });
+      this.closeStockFloatModal();
+      this.app.showStatus(msg, "#d1fae5", "#065f46");
+      this.refresh();
+    } catch (err) {
+      btn.disabled = false;
+      btn.innerText = "💾 Save All Pump Prices";
+      this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
+    }
+  }
+
+
 
   openBatchTankerModal() {
     const modal = document.getElementById('ownerStockFloatModal');
@@ -1265,11 +1449,14 @@ class OwnerDashboardManager {
       if (inp) { inp.focus(); inp.select(); }
     }, 50);
   }
-  renderRetailStocksView(el) {
+
+    renderRetailStocksView(el) {
     if (this.products.length === 0) {
       el.innerHTML = '<p style="font-size:12px; color:#94a3b8; text-align:center; padding:16px; background:#fff; border-radius:8px; border:1px solid #e2e8f0;">No products found. Go to Add New Product tab first.</p>';
       return;
     }
+
+    const valBanner = this.buildInventoryValuationHtml(false);
 
     const sorted = [...this.products].sort((a, b) => {
       const pctA = a.maxStock > 0 ? (a.stock / a.maxStock) : 0;
@@ -1320,7 +1507,11 @@ class OwnerDashboardManager {
     }).join('');
 
     el.innerHTML = `
-      <button type="button" class="btn-save" style="width:100%; padding:10px; font-size:12px; margin-bottom:10px; background:#0f172a; color:#fbbf24; border:1.5px solid #f59e0b;" onclick="posApp.ownerMgr.openBatchRetailModal()">🚚 Record Supplier Delivery (+ Auto Freight)</button>
+      ${valBanner}
+      <div style="display:grid; grid-template-columns:1.5fr 1fr; gap:6px; margin-bottom:10px;">
+        <button type="button" class="btn-save" style="padding:10px 6px; font-size:11px; background:#0f172a; color:#fbbf24; border:1.5px solid #f59e0b;" onclick="posApp.ownerMgr.openBatchRetailModal()">🚚 Record Delivery</button>
+        <button type="button" class="btn-close" style="padding:10px 6px; font-size:11px;" onclick="posApp.ownerMgr.openDeliveryHistoryModal()">📜 History</button>
+      </div>
       <div style="font-size:11px; color:#64748b; margin-bottom:8px;">Sorted automatically: Low stock items appear at the top.</div>
       ${cardsHtml}
     `;
@@ -1643,7 +1834,6 @@ async saveRetailRestock() {
     }
 }
 
-
   renderAddProductSubTab() {
     const el = document.getElementById('prodSubAdd');
     if (!el) return;
@@ -1678,17 +1868,132 @@ async saveRetailRestock() {
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
           <div>
             <label style="font-size:11px; color:#475569;">Base Cost (₱)</label>
-            <input type="number" id="prodCostInput" step="any" min="0" placeholder="0.00">
+            <input type="number" id="prodCostInput" step="any" min="0" placeholder="0.00" oninput="posApp.ownerMgr.calcAddProductMargin()">
           </div>
           <div>
             <label style="font-size:11px; color:#475569;">Selling Price (₱) *</label>
-            <input type="number" id="prodPriceInput" step="any" min="0" placeholder="0.00">
+            <input type="number" id="prodPriceInput" step="any" min="0" placeholder="0.00" oninput="posApp.ownerMgr.calcAddProductMargin()">
           </div>
         </div>
+
+        <div id="prodMarginPreview" style="display:none; border-radius:6px; padding:7px 9px; margin-bottom:8px; font-size:11px;"></div>
+
+        <div id="prodInitStockWrap" style="margin-bottom:10px;">
+          <label style="font-size:11px; color:#475569;">Opening / Initial Stock (Optional)</label>
+          <input type="number" id="prodInitStockInput" step="any" min="0" placeholder="0">
+        </div>
+
         <button type="button" id="btnSaveProd" class="btn-save" style="width:100%; padding:10px; font-size:13px;" onclick="posApp.ownerMgr.saveProduct()">💾 Save Product</button>
       </div>
     `;
   }
+
+  calcAddProductMargin() {
+    const box = document.getElementById('prodMarginPreview');
+    if (!box) return;
+    const cost = parseFloat(document.getElementById('prodCostInput').value) || 0;
+    const price = parseFloat(document.getElementById('prodPriceInput').value);
+
+    if (isNaN(price) || price <= 0) {
+      box.style.display = 'none';
+      return;
+    }
+
+    const profit = Math.round((price - cost) * 100) / 100;
+    const marginPct = price > 0 ? Math.round((profit / price) * 1000) / 10 : 0;
+
+    box.style.display = 'block';
+    if (profit < 0) {
+      box.style.background = '#fef2f2';
+      box.style.border = '1px solid #fecaca';
+      box.style.color = '#991b1b';
+      box.innerHTML = `⚠️ <strong>Loss Warning:</strong> Selling price is lower than Base Cost (${formatPeso(profit)} / unit).`;
+    } else {
+      box.style.background = '#f0fdf4';
+      box.style.border = '1px solid #86efac';
+      box.style.color = '#166534';
+      box.innerHTML = `📈 Profit: <strong>+${formatPeso(profit)}</strong> per unit • Margin: <strong>${marginPct}%</strong>`;
+    }
+  }
+    editProduct(idx) {
+    const p = this.products[idx];
+    if (!p) return;
+    this.switchProductSubTab('add');
+    this.editingProductRow = p.rowNum;
+    document.getElementById('prodFormTitle').innerText = `✏️ Editing: ${p.name}`;
+    document.getElementById('btnCancelEditProd').style.display = 'inline-block';
+    document.getElementById('prodNameInput').value = p.name;
+    document.getElementById('prodCatInput').value = p.category;
+    document.getElementById('prodUnitInput').value = p.unit;
+    document.getElementById('prodCostInput').value = p.cost;
+    document.getElementById('prodPriceInput').value = p.price;
+    const initWrap = document.getElementById('prodInitStockWrap');
+    if (initWrap) initWrap.style.display = 'none';
+    document.getElementById('btnSaveProd').innerText = '💾 Update Product';
+    this.calcAddProductMargin();
+    document.getElementById('ownerBody').scrollTop = 0;
+  }
+
+  resetProductForm() {
+    const isFuel = window.APP_CONFIG && window.APP_CONFIG.businessType === 'Fuel';
+    this.editingProductRow = 0;
+    document.getElementById('prodFormTitle').innerText = '➕ Add New Product';
+    document.getElementById('btnCancelEditProd').style.display = 'none';
+    document.getElementById('prodNameInput').value = '';
+    document.getElementById('prodCatInput').value = isFuel ? 'Fuel' : 'General';
+    document.getElementById('prodUnitInput').value = isFuel ? 'liter' : 'pcs';
+    document.getElementById('prodCostInput').value = '';
+    document.getElementById('prodPriceInput').value = '';
+    const initInp = document.getElementById('prodInitStockInput');
+    const initWrap = document.getElementById('prodInitStockWrap');
+    const marginBox = document.getElementById('prodMarginPreview');
+    if (initInp) initInp.value = '';
+    if (initWrap) initWrap.style.display = 'block';
+    if (marginBox) marginBox.style.display = 'none';
+    document.getElementById('btnSaveProd').innerText = '💾 Save Product';
+  }
+
+  async saveProduct() {
+    const name = document.getElementById('prodNameInput').value.trim();
+    const category = document.getElementById('prodCatInput').value.trim() || 'General';
+    const unit = document.getElementById('prodUnitInput').value.trim() || 'pcs';
+    const cost = parseFloat(document.getElementById('prodCostInput').value) || 0;
+    const price = parseFloat(document.getElementById('prodPriceInput').value);
+    const initialStock = parseFloat((document.getElementById('prodInitStockInput') || {}).value) || 0;
+
+    if (!name || isNaN(price) || price < 0) {
+      this.app.showStatus("⚠️ Please enter valid item name and selling price.", "#fef3c7", "#92400e");
+      return;
+    }
+
+    const btn = document.getElementById('btnSaveProd');
+    btn.disabled = true;
+    btn.innerText = "Saving...";
+
+    try {
+      const res = await callApi('saveStoreProduct', {
+        clientId: this.app.clientId,
+        securityPin: this.activeOwnerPin,
+        rowNum: this.editingProductRow,
+        name, category, unit, cost, price, initialStock
+      });
+
+      btn.disabled = false;
+      this.resetProductForm();
+      if (res && res.items) {
+        localStorage.setItem('pos_offline_cat_' + this.app.clientId, JSON.stringify(res.items));
+        this.app.loadCatalog(res.items);
+      }
+      this.app.showStatus(res.message || "✅ Product saved!", "#d1fae5", "#065f46");
+      this.refresh();
+    } catch (err) {
+      btn.disabled = false;
+      btn.innerText = this.editingProductRow ? '💾 Update Product' : '💾 Save Product';
+      this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
+    }
+  }
+
+
 
   renderListSubTab() {
     const el = document.getElementById('prodSubList');
