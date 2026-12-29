@@ -877,7 +877,6 @@ class OwnerDashboardManager {
     return extras[idx % extras.length];
   }
 
-
   renderFuelTanksView(el) {
     const tanksHtml = this.tankList.map((t, idx) => {
       const theme = this.getFuelTankTheme(t.grade, idx);
@@ -900,12 +899,173 @@ class OwnerDashboardManager {
     }).join('');
 
     el.innerHTML = `
-      <div style="font-size:11px; color:#64748b; margin-bottom:8px; text-align:center;">Tap a tank below to refill delivery or update supplier cost:</div>
+      <button type="button" class="btn-save" style="width:100%; padding:10px; font-size:12px; margin-bottom:10px; background:#0f172a; color:#fbbf24; border:1.5px solid #f59e0b;" onclick="posApp.ownerMgr.openBatchTankerModal()">🚚 Record Tanker Delivery (+ Auto Freight)</button>
+      <div style="font-size:11px; color:#64748b; margin-bottom:8px; text-align:center;">Or tap an individual tank below to adjust stock / capacity:</div>
       <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
         ${tanksHtml}
       </div>
     `;
   }
+
+  openBatchTankerModal() {
+    const modal = document.getElementById('ownerStockFloatModal');
+    const titleEl = document.getElementById('floatStockModalTitle');
+    const bodyEl = document.getElementById('floatStockModalBody');
+    if (!modal || !bodyEl) return;
+
+    if (titleEl) titleEl.innerText = '🚚 Record Tanker Delivery';
+
+    const rowsHtml = this.tankList.map((t, idx) => {
+      const prod = this.products.find(p => p.name.toLowerCase() === t.grade.toLowerCase());
+      const currCost = prod && prod.cost > 0 ? prod.cost : '';
+
+      return `
+        <div style="display:grid; grid-template-columns:1.1fr 1fr 1fr; gap:6px; align-items:center; padding:6px 8px; border-top:1px solid #e2e8f0;">
+          <div>
+            <strong style="font-size:12px; color:#0f172a; display:block;">${t.grade}</strong>
+            <small style="font-size:10px; color:#64748b;">Rem: ${t.estRemaining.toLocaleString()} L</small>
+          </div>
+          <input type="number" id="btLiters_${idx}" step="any" min="0" placeholder="0 L" style="font-size:12px; padding:6px;" oninput="posApp.ownerMgr.calcBatchTankerPreview()">
+          <input type="number" id="btCost_${idx}" value="${currCost}" step="any" min="0" placeholder="₱/L" style="font-size:12px; padding:6px;" oninput="posApp.ownerMgr.calcBatchTankerPreview()">
+        </div>
+      `;
+    }).join('');
+
+    bodyEl.innerHTML = `
+      <div style="display:grid; grid-template-columns:1.2fr 1fr; gap:6px; margin-bottom:8px;">
+        <div>
+          <label style="font-size:10px; color:#475569;">Supplier Name (Optional)</label>
+          <input type="text" id="btSupplierInput" placeholder="e.g. Petron / Phoenix" style="font-size:12px; padding:6px;">
+        </div>
+        <div>
+          <label style="font-size:10px; color:#475569;">OR / DR # (Optional)</label>
+          <input type="text" id="btOrInput" placeholder="e.g. DR-1042" style="font-size:12px; padding:6px;">
+        </div>
+      </div>
+
+      <div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; overflow:hidden; margin-bottom:8px;">
+        <div style="display:grid; grid-template-columns:1.1fr 1fr 1fr; background:#e2e8f0; padding:6px 8px; font-size:10px; font-weight:bold; color:#334155;">
+          <span>TANK</span>
+          <span>INCOMING (L)</span>
+          <span>SUPPLIER ₱/L</span>
+        </div>
+        ${rowsHtml}
+      </div>
+
+      <div style="margin-bottom:8px;">
+        <label style="font-size:11px; color:#475569; font-weight:bold;">🚛 Total Hauling / Delivery Fee (₱) — Optional</label>
+        <input type="number" id="btFreightTotal" step="any" min="0" placeholder="e.g. 2000 (auto-divided by total liters)" style="font-size:12px; padding:6px; margin-top:2px;" oninput="posApp.ownerMgr.calcBatchTankerPreview()">
+      </div>
+
+      <div id="batchTankerPreview" style="display:none; background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:8px 10px; margin-bottom:10px; font-size:11px; color:#166534;"></div>
+
+      <button type="button" id="btnSubmitBatchTanker" class="btn-save" style="width:100%; padding:10px; font-size:13px;" disabled onclick="posApp.ownerMgr.submitBatchTankerDelivery()">⛽ Save Tanker Delivery</button>
+    `;
+
+    modal.style.display = 'flex';
+    this.calcBatchTankerPreview();
+  }
+
+  calcBatchTankerPreview() {
+    const prevBox = document.getElementById('batchTankerPreview');
+    const saveBtn = document.getElementById('btnSubmitBatchTanker');
+    const totalFreight = parseFloat((document.getElementById('btFreightTotal') || {}).value) || 0;
+    if (!prevBox || !saveBtn) return;
+
+    let totalIncomingL = 0;
+    const activeEntries = [];
+
+    this.tankList.forEach((t, idx) => {
+      const addL = parseFloat((document.getElementById(`btLiters_${idx}`) || {}).value) || 0;
+      const supCost = parseFloat((document.getElementById(`btCost_${idx}`) || {}).value) || 0;
+      if (addL > 0) {
+        totalIncomingL += addL;
+        activeEntries.push({ tank: t, addL, supCost });
+      }
+    });
+
+    if (totalIncomingL <= 0) {
+      prevBox.style.display = 'none';
+      saveBtn.disabled = true;
+      this.pendingBatchDeliveries = [];
+      return;
+    }
+
+    const freightPerL = totalFreight > 0 ? Math.round((totalFreight / totalIncomingL) * 1000) / 1000 : 0;
+    const computedList = [];
+
+    const linesHtml = activeEntries.map(item => {
+      const prod = this.products.find(p => p.name.toLowerCase() === item.tank.grade.toLowerCase());
+      const oldCost = prod ? Number(prod.cost || 0) : 0;
+      const sellPrice = prod ? Number(prod.price || 0) : 0;
+      const currRem = Math.max(0, Number(item.tank.estRemaining || 0));
+      const unitSupCost = item.supCost > 0 ? item.supCost : oldCost;
+
+      let blended = unitSupCost;
+      if (currRem > 0 && oldCost > 0 && unitSupCost > 0) {
+        blended = ((currRem * oldCost) + (item.addL * unitSupCost)) / (currRem + item.addL);
+      }
+      const finalBaseCost = Math.round((blended + freightPerL) * 100) / 100;
+      const profitPerL = Math.round((sellPrice - finalBaseCost) * 100) / 100;
+      const pColor = profitPerL >= 0 ? '#059669' : '#dc2626';
+
+      computedList.push({
+        name: item.tank.grade,
+        qty: item.addL,
+        supCost: unitSupCost,
+        freightPerUnit: Math.round(freightPerL * 100) / 100,
+        finalBaseCost: finalBaseCost
+      });
+
+      return `
+        <div style="padding:3px 0; border-top:1px dashed #bbf7d0;">
+          <strong>${item.tank.grade} (+${item.addL.toLocaleString()} L):</strong>
+          New Cost <strong>${formatPeso(finalBaseCost)}/L</strong> • Profit <strong style="color:${pColor};">${formatPeso(profitPerL)}/L</strong>
+        </div>
+      `;
+    }).join('');
+
+    this.pendingBatchDeliveries = computedList;
+    saveBtn.disabled = false;
+    prevBox.style.display = 'block';
+    prevBox.innerHTML = `
+      <div style="margin-bottom:4px;">
+        Total Delivery: <strong>${totalIncomingL.toLocaleString()} L</strong>
+        ${freightPerL > 0 ? ` • Freight: <strong>+${formatPeso(freightPerL)} / L</strong>` : ''}
+      </div>
+      ${linesHtml}
+    `;
+  }
+
+  async submitBatchTankerDelivery() {
+    if (!this.pendingBatchDeliveries || this.pendingBatchDeliveries.length === 0) return;
+
+    const supplier = (document.getElementById('btSupplierInput') || {}).value || '';
+    const orNumber = (document.getElementById('btOrInput') || {}).value || '';
+    const btn = document.getElementById('btnSubmitBatchTanker');
+    btn.disabled = true;
+    btn.innerText = "Saving Delivery...";
+
+    try {
+      const msg = await callApi('saveBatchDelivery', {
+        clientId: this.app.clientId,
+        securityPin: this.activeOwnerPin,
+        isFuel: true,
+        supplier,
+        orNumber,
+        deliveries: this.pendingBatchDeliveries
+      });
+      this.closeStockFloatModal();
+      this.app.showStatus(msg, "#d1fae5", "#065f46");
+      this.refresh();
+    } catch (err) {
+      btn.disabled = false;
+      btn.innerText = "⛽ Save Tanker Delivery";
+      this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
+    }
+  }
+
+
 
   selectTankToRefill(grade) {
     const modal = document.getElementById('ownerStockFloatModal');
@@ -1138,10 +1298,224 @@ class OwnerDashboardManager {
     }).join('');
 
     el.innerHTML = `
+      <button type="button" class="btn-save" style="width:100%; padding:10px; font-size:12px; margin-bottom:10px; background:#0f172a; color:#fbbf24; border:1.5px solid #f59e0b;" onclick="posApp.ownerMgr.openBatchRetailModal()">🚚 Record Supplier Delivery (+ Auto Freight)</button>
       <div style="font-size:11px; color:#64748b; margin-bottom:8px;">Sorted automatically: Low stock items appear at the top.</div>
       ${cardsHtml}
     `;
   }
+
+  openBatchRetailModal() {
+    const modal = document.getElementById('ownerStockFloatModal');
+    const titleEl = document.getElementById('floatStockModalTitle');
+    const bodyEl = document.getElementById('floatStockModalBody');
+    if (!modal || !bodyEl) return;
+
+    this.retailDelivCart = [];
+    this.retailFreightMode = 'value';
+
+    if (titleEl) titleEl.innerText = '🚚 Record Supplier Delivery';
+    const datalistOpts = this.products.map(p => `<option value="${p.name}">`).join('');
+
+    bodyEl.innerHTML = `
+      <div style="display:grid; grid-template-columns:1.2fr 1fr; gap:6px; margin-bottom:8px;">
+        <div>
+          <label style="font-size:10px; color:#475569;">Supplier Name (Optional)</label>
+          <input type="text" id="brSupplierInput" placeholder="e.g. Holcim / ABC Trading" style="font-size:12px; padding:6px;">
+        </div>
+        <div>
+          <label style="font-size:10px; color:#475569;">OR / DR # (Optional)</label>
+          <input type="text" id="brOrInput" placeholder="e.g. OR-8821" style="font-size:12px; padding:6px;">
+        </div>
+      </div>
+
+      <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px; margin-bottom:8px;">
+        <div style="margin-bottom:6px;">
+          <input type="text" id="brSearchItem" list="brProdDatalist" placeholder="🔍 Search product name..." style="font-size:12px; padding:6px; background:#fff;" oninput="posApp.ownerMgr.onBatchRetailItemSelect()">
+          <datalist id="brProdDatalist">${datalistOpts}</datalist>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:6px; align-items:center;">
+          <input type="number" id="brAddQty" step="any" min="0" placeholder="Qty" style="font-size:12px; padding:6px; background:#fff;">
+          <input type="number" id="brAddCost" step="any" min="0" placeholder="Cost (₱)" style="font-size:12px; padding:6px; background:#fff;">
+          <button type="button" class="btn-add-inline" style="padding:6px 10px; font-size:12px;" onclick="posApp.ownerMgr.addBatchRetailItem()">+ Add</button>
+        </div>
+      </div>
+
+      <div id="brCartList" style="max-height:130px; overflow-y:auto; margin-bottom:8px;"></div>
+
+      <div style="display:grid; grid-template-columns:1.1fr 1fr; gap:6px; align-items:end; margin-bottom:8px;">
+        <div>
+          <label style="font-size:10px; color:#475569; font-weight:bold;">🚛 Delivery Fee (₱)</label>
+          <input type="number" id="brFreightTotal" step="any" min="0" placeholder="e.g. 1000" style="font-size:12px; padding:6px;" oninput="posApp.ownerMgr.calcBatchRetailPreview()">
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px;">
+          <button type="button" class="br-split-tap" data-split="value" style="padding:6px 2px; font-size:10px; font-weight:bold; border-radius:6px; border:1.5px solid #0f172a; background:#0f172a; color:#fbbf24; cursor:pointer;" onclick="posApp.ownerMgr.setBatchRetailSplit('value')">By Value</button>
+          <button type="button" class="br-split-tap" data-split="qty" style="padding:6px 2px; font-size:10px; font-weight:bold; border-radius:6px; border:1.5px solid #cbd5e1; background:#f8fafc; color:#475569; cursor:pointer;" onclick="posApp.ownerMgr.setBatchRetailSplit('qty')">Per Qty</button>
+        </div>
+      </div>
+
+      <div id="batchRetailPreview" style="display:none; background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:8px 10px; margin-bottom:10px; font-size:11px; color:#166534; max-height:110px; overflow-y:auto;"></div>
+
+      <button type="button" id="btnSubmitBatchRetail" class="btn-save" style="width:100%; padding:10px; font-size:13px;" disabled onclick="posApp.ownerMgr.submitBatchRetailDelivery()">💾 Save Supplier Delivery</button>
+    `;
+
+    modal.style.display = 'flex';
+    this.calcBatchRetailPreview();
+  }
+
+    onBatchRetailItemSelect() {
+    const val = (document.getElementById('brSearchItem').value || '').trim().toLowerCase();
+    const prod = this.products.find(p => p.name.toLowerCase() === val);
+    if (prod && prod.cost > 0) {
+      document.getElementById('brAddCost').value = prod.cost;
+    }
+  }
+
+  addBatchRetailItem() {
+    const rawName = (document.getElementById('brSearchItem').value || '').trim();
+    const prod = this.products.find(p => p.name.toLowerCase() === rawName.toLowerCase());
+    const qty = parseFloat(document.getElementById('brAddQty').value) || 0;
+    const supCost = parseFloat(document.getElementById('brAddCost').value);
+
+    if (!prod) {
+      this.app.showStatus("⚠️ Please select a valid product from the list.", "#fef3c7", "#92400e");
+      return;
+    }
+    if (qty <= 0) {
+      this.app.showStatus("⚠️ Enter valid delivery quantity.", "#fef3c7", "#92400e");
+      return;
+    }
+
+    const unitCost = (!isNaN(supCost) && supCost >= 0) ? supCost : Number(prod.cost || 0);
+    const existing = this.retailDelivCart.find(c => c.prod.name === prod.name);
+    if (existing) {
+      existing.qty += qty;
+      existing.supCost = unitCost;
+    } else {
+      this.retailDelivCart.push({ prod, qty, supCost: unitCost });
+    }
+
+    document.getElementById('brSearchItem').value = '';
+    document.getElementById('brAddQty').value = '';
+    document.getElementById('brAddCost').value = '';
+    document.getElementById('brSearchItem').focus();
+    this.calcBatchRetailPreview();
+  }
+
+  removeBatchRetailItem(idx) {
+    this.retailDelivCart.splice(idx, 1);
+    this.calcBatchRetailPreview();
+  }
+
+  setBatchRetailSplit(mode) {
+    this.retailFreightMode = mode;
+    document.querySelectorAll('.br-split-tap').forEach(btn => {
+      const active = btn.getAttribute('data-split') === mode;
+      btn.style.background = active ? '#0f172a' : '#f8fafc';
+      btn.style.color = active ? '#fbbf24' : '#475569';
+      btn.style.borderColor = active ? '#0f172a' : '#cbd5e1';
+    });
+    this.calcBatchRetailPreview();
+  }
+
+  calcBatchRetailPreview() {
+    const listEl = document.getElementById('brCartList');
+    const prevBox = document.getElementById('batchRetailPreview');
+    const saveBtn = document.getElementById('btnSubmitBatchRetail');
+    const totalFreight = parseFloat((document.getElementById('brFreightTotal') || {}).value) || 0;
+    if (!listEl || !prevBox || !saveBtn) return;
+
+    if (this.retailDelivCart.length === 0) {
+      listEl.innerHTML = '<div style="font-size:11px; color:#94a3b8; text-align:center; padding:8px;">No items added to delivery list yet.</div>';
+      prevBox.style.display = 'none';
+      saveBtn.disabled = true;
+      this.pendingBatchDeliveries = [];
+      return;
+    }
+
+    listEl.innerHTML = this.retailDelivCart.map((c, idx) => `
+      <div style="display:flex; justify-content:space-between; align-items:center; background:#fff; border:1px solid #e2e8f0; border-radius:6px; padding:5px 8px; margin-bottom:4px; font-size:11px;">
+        <span><strong>${c.prod.name}</strong> • +${c.qty} ${c.prod.unit} @ ${formatPeso(c.supCost)}</span>
+        <button type="button" class="cart-del" style="padding:2px 6px; font-size:10px;" onclick="posApp.ownerMgr.removeBatchRetailItem(${idx})">✕</button>
+      </div>
+    `).join('');
+
+    const totalInvoiceVal = this.retailDelivCart.reduce((s, c) => s + (c.qty * c.supCost), 0);
+    const totalQty = this.retailDelivCart.reduce((s, c) => s + c.qty, 0);
+    const computedList = [];
+
+    const linesHtml = this.retailDelivCart.map(c => {
+      let freightPerUnit = 0;
+      if (totalFreight > 0) {
+        if (this.retailFreightMode === 'value' && totalInvoiceVal > 0) {
+          const share = (c.qty * c.supCost) / totalInvoiceVal;
+          freightPerUnit = (totalFreight * share) / c.qty;
+        } else if (totalQty > 0) {
+          freightPerUnit = totalFreight / totalQty;
+        }
+      }
+
+      const oldCost = Number(c.prod.cost || 0);
+      const currStock = Math.max(0, Number(c.prod.stock || 0));
+      let blended = c.supCost;
+      if (currStock > 0 && oldCost > 0 && c.supCost > 0) {
+        blended = ((currStock * oldCost) + (c.qty * c.supCost)) / (currStock + c.qty);
+      }
+
+      const finalBaseCost = Math.round((blended + freightPerUnit) * 100) / 100;
+      const profit = Math.round((Number(c.prod.price || 0) - finalBaseCost) * 100) / 100;
+      const pColor = profit >= 0 ? '#059669' : '#dc2626';
+
+      computedList.push({
+        name: c.prod.name,
+        qty: c.qty,
+        supCost: c.supCost,
+        freightPerUnit: Math.round(freightPerUnit * 100) / 100,
+        finalBaseCost: finalBaseCost
+      });
+
+      return `
+        <div style="padding:3px 0; border-top:1px dashed #bbf7d0;">
+          <strong>${c.prod.name} (+${c.qty} ${c.prod.unit}):</strong>
+          New Cost <strong>${formatPeso(finalBaseCost)}</strong> • Profit <strong style="color:${pColor};">${formatPeso(profit)}</strong>
+        </div>
+      `;
+    }).join('');
+
+    this.pendingBatchDeliveries = computedList;
+    saveBtn.disabled = false;
+    prevBox.style.display = 'block';
+    prevBox.innerHTML = linesHtml;
+  }
+
+  async submitBatchRetailDelivery() {
+    if (!this.pendingBatchDeliveries || this.pendingBatchDeliveries.length === 0) return;
+
+    const supplier = (document.getElementById('brSupplierInput') || {}).value || '';
+    const orNumber = (document.getElementById('brOrInput') || {}).value || '';
+    const btn = document.getElementById('btnSubmitBatchRetail');
+    btn.disabled = true;
+    btn.innerText = "Saving Delivery...";
+
+    try {
+      const msg = await callApi('saveBatchDelivery', {
+        clientId: this.app.clientId,
+        securityPin: this.activeOwnerPin,
+        isFuel: false,
+        supplier,
+        orNumber,
+        deliveries: this.pendingBatchDeliveries
+      });
+      this.closeStockFloatModal();
+      this.app.showStatus(msg, "#d1fae5", "#065f46");
+      this.refresh();
+    } catch (err) {
+      btn.disabled = false;
+      btn.innerText = "💾 Save Supplier Delivery";
+      this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
+    }
+  }
+
+
 
   promptRetailRestock(idx) {
     const p = this.products[idx];
