@@ -1265,6 +1265,66 @@ class OwnerDashboardManager {
       if (inp) { inp.focus(); inp.select(); }
     }, 50);
   }
+  renderRetailStocksView(el) {
+    if (this.products.length === 0) {
+      el.innerHTML = '<p style="font-size:12px; color:#94a3b8; text-align:center; padding:16px; background:#fff; border-radius:8px; border:1px solid #e2e8f0;">No products found. Go to Add New Product tab first.</p>';
+      return;
+    }
+
+    const sorted = [...this.products].sort((a, b) => {
+      const pctA = a.maxStock > 0 ? (a.stock / a.maxStock) : 0;
+      const pctB = b.maxStock > 0 ? (b.stock / b.maxStock) : 0;
+      if (pctA !== pctB) return pctA - pctB;
+      return a.stock - b.stock;
+    });
+
+    const cardsHtml = sorted.map(p => {
+      const origIdx = this.products.indexOf(p);
+      const maxS = p.maxStock > 0 ? p.maxStock : Math.max(p.stock, 20);
+      const pct = Math.min(100, Math.max(0, Math.round((p.stock / maxS) * 100)));
+
+      let barColor = '#10b981';
+      let badgeBg = '#d1fae5';
+      let badgeTxt = '#065f46';
+      let statusLbl = 'In Stock';
+
+      if (p.stock <= 0 || pct <= 20) {
+        barColor = '#ef4444';
+        badgeBg = '#fee2e2';
+        badgeTxt = '#991b1b';
+        statusLbl = p.stock <= 0 ? 'Out of Stock' : 'Low Stock!';
+      } else if (pct <= 50) {
+        barColor = '#f59e0b';
+        badgeBg = '#fef3c7';
+        badgeTxt = '#92400e';
+        statusLbl = 'Running Low';
+      }
+
+      return `
+        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; margin-bottom:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+            <div>
+              <strong style="font-size:13px; color:#0f172a;">${p.name}</strong>
+              <span style="background:${badgeBg}; color:${badgeTxt}; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:bold; margin-left:4px;">${statusLbl}</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <strong style="font-size:13px; color:${barColor};">${p.stock} ${p.unit}</strong>
+              <button type="button" class="btn-add" style="padding:4px 8px; font-size:11px;" onclick="posApp.ownerMgr.promptRetailRestock(${origIdx})">⚙️ Audit</button>
+            </div>
+          </div>
+          <div style="width:100%; height:8px; background:#e2e8f0; border-radius:99px; overflow:hidden;">
+            <div style="width:${pct}%; height:100%; background:${barColor}; border-radius:99px; transition:width 0.3s;"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    el.innerHTML = `
+      <button type="button" class="btn-save" style="width:100%; padding:10px; font-size:12px; margin-bottom:10px; background:#0f172a; color:#fbbf24; border:1.5px solid #f59e0b;" onclick="posApp.ownerMgr.openBatchRetailModal()">🚚 Record Supplier Delivery (+ Auto Freight)</button>
+      <div style="font-size:11px; color:#64748b; margin-bottom:8px;">Sorted automatically: Low stock items appear at the top.</div>
+      ${cardsHtml}
+    `;
+  }
 
 
   openBatchRetailModal() {
