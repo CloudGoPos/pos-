@@ -831,6 +831,53 @@ class OwnerDashboardManager {
     this.switchProductSubTab(this.prodSubTab || 'stocks');
   }
 
+    switchProductSubTab(subName) {
+    this.prodSubTab = subName;
+    document.querySelectorAll('.prod-sub-btn').forEach(btn => {
+      const active = btn.getAttribute('data-sub') === subName;
+      btn.style.background = active ? '#0f172a' : 'transparent';
+      btn.style.color = active ? '#ffffff' : '#475569';
+    });
+
+    const sEl = document.getElementById('prodSubStocks');
+    const aEl = document.getElementById('prodSubAdd');
+    const lEl = document.getElementById('prodSubList');
+    if (sEl) sEl.style.display = subName === 'stocks' ? 'block' : 'none';
+    if (aEl) aEl.style.display = subName === 'add' ? 'block' : 'none';
+    if (lEl) lEl.style.display = subName === 'list' ? 'block' : 'none';
+  }
+
+  renderStocksSubTab() {
+    const el = document.getElementById('prodSubStocks');
+    if (!el) return;
+
+    const isFuel = window.APP_CONFIG && window.APP_CONFIG.businessType === 'Fuel';
+    if (isFuel) {
+      this.renderFuelTanksView(el);
+    } else {
+      this.renderRetailStocksView(el);
+    }
+  }
+
+  getFuelTankTheme(gradeName, idx) {
+    const g = String(gradeName || '').toLowerCase();
+    if (g.includes('unlead') || g.includes('reg')) {
+      return { fill: '#10b981', border: '#059669', bg: '#ecfdf5', text: '#065f46' };
+    }
+    if (g.includes('prem')) {
+      return { fill: '#ef4444', border: '#dc2626', bg: '#fef2f2', text: '#991b1b' };
+    }
+    if (g.includes('diesel')) {
+      return { fill: '#f59e0b', border: '#d97706', bg: '#fffbeb', text: '#92400e' };
+    }
+    const extras = [
+      { fill: '#3b82f6', border: '#2563eb', bg: '#eff6ff', text: '#1e40af' },
+      { fill: '#8b5cf6', border: '#7c3aed', bg: '#f5f3ff', text: '#5b21b6' }
+    ];
+    return extras[idx % extras.length];
+  }
+
+
   renderFuelTanksView(el) {
     const tanksHtml = this.tankList.map((t, idx) => {
       const theme = this.getFuelTankTheme(t.grade, idx);
