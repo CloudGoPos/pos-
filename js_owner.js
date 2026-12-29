@@ -1073,48 +1073,37 @@ class OwnerDashboardManager {
     const bodyEl = document.getElementById('floatStockModalBody');
     if (!modal || !bodyEl) return;
 
-    const prod = this.products.find(p => p.name.toLowerCase() === grade.toLowerCase());
-    const initCost = prod && prod.cost > 0 ? prod.cost : '';
+    const tank = this.tankList.find(t => t.grade.toLowerCase() === grade.toLowerCase());
+    const currRem = tank ? tank.estRemaining : 0;
+    const currCap = tank && tank.capacityLiters > 0 ? tank.capacityLiters : 4000;
 
-    if (titleEl) titleEl.innerText = `⛽ Update Tank: ${grade}`;
+    if (titleEl) titleEl.innerText = `⚙️ Tank Audit & Capacity: ${grade}`;
     bodyEl.innerHTML = `
       <input type="hidden" id="ownerTankGrade" value="${grade}">
-      <input type="hidden" id="ownerTankMode" value="add">
-      <input type="hidden" id="ownerTankComputedCost" value="${initCost || 0}">
+      <input type="hidden" id="ownerTankMode" value="set">
+      <input type="hidden" id="ownerTankComputedCost" value="0">
 
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px;">
-        <button type="button" class="tank-action-tap" data-mode="add" style="padding:8px; font-size:11px; font-weight:bold; border-radius:6px; border:1.5px solid #0f172a; background:#0f172a; color:#fbbf24; cursor:pointer;" onclick="posApp.ownerMgr.setTankActionTap('add')">+ Refill Delivery (L)</button>
-        <button type="button" class="tank-action-tap" data-mode="set" style="padding:8px; font-size:11px; font-weight:bold; border-radius:6px; border:1.5px solid #cbd5e1; background:#f8fafc; color:#475569; cursor:pointer;" onclick="posApp.ownerMgr.setTankActionTap('set')">= Set Stock &amp; Cap</button>
+      <div style="font-size:11px; color:#64748b; margin-bottom:10px;">
+        Use this to set max tank capacity or adjust exact liters after physical dipstick reading. (For deliveries, use <strong>Record Tanker Delivery</strong>).
       </div>
 
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
         <div>
-          <label id="ownerTankVolLabel" style="font-size:11px; color:#475569;">Liters to Refill *</label>
-          <input type="number" id="ownerTankLiters" step="any" min="0" placeholder="e.g. 2000" style="font-size:13px; padding:7px;" oninput="posApp.ownerMgr.calcFuelRefillPreview()">
+          <label style="font-size:11px; color:#475569;">Exact Current Liters *</label>
+          <input type="number" id="ownerTankLiters" value="${currRem}" step="any" min="0" style="font-size:13px; padding:7px;">
         </div>
         <div>
-          <label style="font-size:11px; color:#475569;">Supplier Cost (₱/L)</label>
-          <input type="number" id="ownerTankCost" value="${initCost}" step="any" min="0" placeholder="e.g. 58.50" style="font-size:13px; padding:7px;" oninput="posApp.ownerMgr.calcFuelRefillPreview()">
+          <label style="font-size:11px; color:#475569;">Max Tank Capacity (L)</label>
+          <input type="number" id="ownerTankCap" value="${currCap}" step="any" min="0" style="font-size:13px; padding:7px;">
         </div>
       </div>
 
-      <div id="ownerTankCapRow" style="display:none; margin-bottom:8px;">
-        <label style="font-size:11px; color:#475569;">Max Tank Capacity (Liters)</label>
-        <input type="number" id="ownerTankCap" step="any" min="0" placeholder="e.g. 4000" style="font-size:13px; padding:7px;">
-      </div>
-
-      <div id="fuelCostProfitPreview" style="display:none; background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:8px 10px; margin-bottom:10px; font-size:12px; color:#166534;"></div>
-
-      <button type="button" id="btnOwnerSaveTank" class="btn-save" style="width:100%; padding:11px; font-size:13px;" onclick="posApp.ownerMgr.saveOwnerTankDelivery()">⛽ Save Tank Update</button>
+      <button type="button" id="btnOwnerSaveTank" class="btn-save" style="width:100%; padding:11px; font-size:13px;" onclick="posApp.ownerMgr.saveOwnerTankDelivery()">💾 Save Tank Audit</button>
     `;
 
     modal.style.display = 'flex';
-    this.calcFuelRefillPreview();
-    setTimeout(() => {
-      const inp = document.getElementById('ownerTankLiters');
-      if (inp) inp.focus();
-    }, 50);
   }
+
 
   setTankActionTap(mode) {
     document.getElementById('ownerTankMode').value = mode;
@@ -1243,66 +1232,40 @@ class OwnerDashboardManager {
     // ==========================================================================
   // RETAIL STOCKS VIEW (FLOATING MODAL + WEIGHTED AVG COST & PROFIT PREVIEW)
   // ==========================================================================
-  renderRetailStocksView(el) {
-    if (this.products.length === 0) {
-      el.innerHTML = '<p style="font-size:12px; color:#94a3b8; text-align:center; padding:16px; background:#fff; border-radius:8px; border:1px solid #e2e8f0;">No products found. Go to Add New Product tab first.</p>';
-      return;
-    }
+  promptRetailRestock(idx) {
+    const p = this.products[idx];
+    const modal = document.getElementById('ownerStockFloatModal');
+    const titleEl = document.getElementById('floatStockModalTitle');
+    const bodyEl = document.getElementById('floatStockModalBody');
+    if (!p || !modal || !bodyEl) return;
 
-    const sorted = [...this.products].sort((a, b) => {
-      const pctA = a.maxStock > 0 ? (a.stock / a.maxStock) : 0;
-      const pctB = b.maxStock > 0 ? (b.stock / b.maxStock) : 0;
-      if (pctA !== pctB) return pctA - pctB;
-      return a.stock - b.stock;
-    });
+    if (titleEl) titleEl.innerText = `⚙️ Stock Audit: ${p.name}`;
+    bodyEl.innerHTML = `
+      <input type="hidden" id="retailRestockIdx" value="${idx}">
+      <input type="hidden" id="retailRestockMode" value="set">
+      <input type="hidden" id="retailComputedCost" value="0">
+      <input type="hidden" id="retailRestockCost" value="0">
+      <input type="hidden" id="retailRestockPrice" value="0">
 
-    const cardsHtml = sorted.map(p => {
-      const origIdx = this.products.indexOf(p);
-      const maxS = p.maxStock > 0 ? p.maxStock : Math.max(p.stock, 20);
-      const pct = Math.min(100, Math.max(0, Math.round((p.stock / maxS) * 100)));
+      <div style="font-size:11px; color:#64748b; margin-bottom:10px;">
+        Set the exact physical stock count on hand. (For new deliveries, use <strong>Record Supplier Delivery</strong>).
+      </div>
 
-      let barColor = '#10b981';
-      let badgeBg = '#d1fae5';
-      let badgeTxt = '#065f46';
-      let statusLbl = 'In Stock';
+      <div style="margin-bottom:12px;">
+        <label style="font-size:11px; color:#475569;">Exact Physical Count (${p.unit}) *</label>
+        <input type="number" id="retailRestockQty" value="${p.stock}" step="any" min="0" style="font-size:14px; padding:8px;">
+      </div>
 
-      if (p.stock <= 0 || pct <= 20) {
-        barColor = '#ef4444';
-        badgeBg = '#fee2e2';
-        badgeTxt = '#991b1b';
-        statusLbl = p.stock <= 0 ? 'Out of Stock' : 'Low Stock!';
-      } else if (pct <= 50) {
-        barColor = '#f59e0b';
-        badgeBg = '#fef3c7';
-        badgeTxt = '#92400e';
-        statusLbl = 'Running Low';
-      }
-
-      return `
-        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; margin-bottom:8px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-            <div>
-              <strong style="font-size:13px; color:#0f172a;">${p.name}</strong>
-              <span style="background:${badgeBg}; color:${badgeTxt}; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:bold; margin-left:4px;">${statusLbl}</span>
-            </div>
-            <div style="display:flex; align-items:center; gap:8px;">
-              <strong style="font-size:13px; color:${barColor};">${p.stock} ${p.unit}</strong>
-              <button type="button" class="btn-add" style="padding:4px 8px; font-size:11px;" onclick="posApp.ownerMgr.promptRetailRestock(${origIdx})">+ Stock</button>
-            </div>
-          </div>
-          <div style="width:100%; height:8px; background:#e2e8f0; border-radius:99px; overflow:hidden;">
-            <div style="width:${pct}%; height:100%; background:${barColor}; border-radius:99px; transition:width 0.3s;"></div>
-          </div>
-        </div>
-      `;
-    }).join('');
-
-    el.innerHTML = `
-      <button type="button" class="btn-save" style="width:100%; padding:10px; font-size:12px; margin-bottom:10px; background:#0f172a; color:#fbbf24; border:1.5px solid #f59e0b;" onclick="posApp.ownerMgr.openBatchRetailModal()">🚚 Record Supplier Delivery (+ Auto Freight)</button>
-      <div style="font-size:11px; color:#64748b; margin-bottom:8px;">Sorted automatically: Low stock items appear at the top.</div>
-      ${cardsHtml}
+      <button type="button" id="btnRetailSaveStock" class="btn-save" style="width:100%; padding:11px; font-size:13px;" onclick="posApp.ownerMgr.saveRetailRestock()">💾 Save Physical Count</button>
     `;
+
+    modal.style.display = 'flex';
+    setTimeout(() => {
+      const inp = document.getElementById('retailRestockQty');
+      if (inp) { inp.focus(); inp.select(); }
+    }, 50);
   }
+
 
   openBatchRetailModal() {
     const modal = document.getElementById('ownerStockFloatModal');
@@ -1314,7 +1277,8 @@ class OwnerDashboardManager {
     this.retailFreightMode = 'value';
 
     if (titleEl) titleEl.innerText = '🚚 Record Supplier Delivery';
-    const datalistOpts = this.products.map(p => `<option value="${p.name}">`).join('');
+    const escAttr = (s) => String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    const datalistOpts = this.products.map(p => `<option value="${escAttr(p.name)}">`).join('');
 
     bodyEl.innerHTML = `
       <div style="display:grid; grid-template-columns:1.2fr 1fr; gap:6px; margin-bottom:8px;">
