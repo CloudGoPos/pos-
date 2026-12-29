@@ -1540,56 +1540,6 @@ class OwnerDashboardManager {
   }
 
 
-
-  promptRetailRestock(idx) {
-    const p = this.products[idx];
-    const modal = document.getElementById('ownerStockFloatModal');
-    const titleEl = document.getElementById('floatStockModalTitle');
-    const bodyEl = document.getElementById('floatStockModalBody');
-    if (!p || !modal || !bodyEl) return;
-
-    const initCost = p.cost > 0 ? p.cost : '';
-    const initPrice = p.price > 0 ? p.price : '';
-
-    if (titleEl) titleEl.innerText = `📦 Restock: ${p.name} (${p.stock} ${p.unit})`;
-    bodyEl.innerHTML = `
-      <input type="hidden" id="retailRestockIdx" value="${idx}">
-      <input type="hidden" id="retailRestockMode" value="add">
-      <input type="hidden" id="retailComputedCost" value="${initCost || 0}">
-
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px;">
-        <button type="button" class="ret-action-tap" data-mode="add" style="padding:8px; font-size:11px; font-weight:bold; border-radius:6px; border:1.5px solid #0f172a; background:#0f172a; color:#fbbf24; cursor:pointer;" onclick="posApp.ownerMgr.setRetailActionTap('add')">+ Add Delivery Qty</button>
-        <button type="button" class="ret-action-tap" data-mode="set" style="padding:8px; font-size:11px; font-weight:bold; border-radius:6px; border:1.5px solid #cbd5e1; background:#f8fafc; color:#475569; cursor:pointer;" onclick="posApp.ownerMgr.setRetailActionTap('set')">= Set Physical Count</button>
-      </div>
-
-      <div style="margin-bottom:8px;">
-        <label id="retailQtyLabel" style="font-size:11px; color:#475569;">Add Qty (${p.unit}) *</label>
-        <input type="number" id="retailRestockQty" step="any" min="0" placeholder="e.g. 50" style="font-size:13px; padding:7px;" oninput="posApp.ownerMgr.calcRetailRestockPreview()">
-      </div>
-
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
-        <div>
-          <label style="font-size:11px; color:#475569;">Supplier Cost (₱)</label>
-          <input type="number" id="retailRestockCost" value="${initCost}" step="any" min="0" placeholder="Optional" style="font-size:13px; padding:7px;" oninput="posApp.ownerMgr.calcRetailRestockPreview()">
-        </div>
-        <div>
-          <label style="font-size:11px; color:#475569;">Selling Price (₱)</label>
-          <input type="number" id="retailRestockPrice" value="${initPrice}" step="any" min="0" placeholder="Optional" style="font-size:13px; padding:7px;" oninput="posApp.ownerMgr.calcRetailRestockPreview()">
-        </div>
-      </div>
-
-      <div id="retailCostProfitPreview" style="display:none; background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:8px 10px; margin-bottom:10px; font-size:12px; color:#166534;"></div>
-
-      <button type="button" id="btnRetailSaveStock" class="btn-save" style="width:100%; padding:11px; font-size:13px;" onclick="posApp.ownerMgr.saveRetailRestock()">💾 Save Stock &amp; Pricing</button>
-    `;
-
-    modal.style.display = 'flex';
-    this.calcRetailRestockPreview();
-    setTimeout(() => {
-      const inp = document.getElementById('retailRestockQty');
-      if (inp) inp.focus();
-    }, 50);
-  }
   setRetailActionTap(mode) {
     document.getElementById('retailRestockMode').value = mode;
     document.querySelectorAll('.ret-action-tap').forEach(btn => {
@@ -1636,8 +1586,8 @@ class OwnerDashboardManager {
       <div style="margin-top:2px;">Projected Profit: <strong style="color:${pColor}; font-size:12px;">${formatPeso(profit)} / ${p.unit}</strong></div>
     `;
   }
-
-  async saveRetailRestock() {
+  
+async saveRetailRestock() {
     const idx = Number(document.getElementById('retailRestockIdx').value);
     const p = this.products[idx];
     if (!p) return;
@@ -1668,46 +1618,9 @@ class OwnerDashboardManager {
       this.refresh();
     } catch (err) {
       btn.disabled = false;
-      btn.innerText = "💾 Save Stock & Pricing";
+      btn.innerText = "💾 Save Physical Count";
       this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
     }
-  }
-
-
-  async saveRetailRestock() {
-    const idx = Number(document.getElementById('retailRestockIdx').value);
-    const p = this.products[idx];
-    if (!p) return;
-
-    const mode = document.getElementById('retailRestockMode').value;
-    const qty = parseFloat(document.getElementById('retailRestockQty').value);
-    const newCost = parseFloat(document.getElementById('retailRestockCost').value) || 0;
-    const newPrice = parseFloat(document.getElementById('retailRestockPrice').value) || 0;
-
-    if (isNaN(qty) || qty < 0) {
-      this.app.showStatus("⚠️ Enter valid stock quantity.", "#fef3c7", "#92400e");
-      return;
-    }
-
-    const btn = document.getElementById('btnRetailSaveStock');
-    btn.disabled = true;
-    btn.innerText = "Saving...";
-
-    try {
-      const msg = await callApi('updateRetailStock', {
-        clientId: this.app.clientId,
-        securityPin: this.activeOwnerPin,
-        rowNum: p.rowNum,
-        mode, qty, newCost, newPrice
-      });
-      this.app.showStatus(msg, "#d1fae5", "#065f46");
-      this.refresh();
-    } catch (err) {
-      btn.disabled = false;
-      btn.innerText = "💾 Save Stock & Pricing";
-      this.app.showStatus(err.message, "#fee2e2", "#b91c1c");
-    }
-  }
 
 
   renderAddProductSubTab() {
