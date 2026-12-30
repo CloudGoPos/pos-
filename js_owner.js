@@ -2059,7 +2059,15 @@ async saveRetailRestock() {
     if (initWrap) initWrap.style.display = 'none';
     document.getElementById('btnSaveProd').innerText = '💾 Update Product';
     this.calcAddProductMargin();
-    document.getElementById('ownerBody').scrollTop = 0;
+       //  Safely scroll Owner Console to top
+    const ownerContent = document.querySelector('.owner-content');
+    
+    if (ownerContent) {
+      ownerContent.scrollTo({
+        top: 0,
+        behavior: 'smooth'
+      });
+    }
   }
 
   resetProductForm() {
