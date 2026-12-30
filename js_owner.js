@@ -2185,12 +2185,11 @@ async saveRetailRestock() {
 
     if (btnEl) btnEl.disabled = true;
     try {
-      const res = await callApi('deleteStoreProduct', {
-        clientId: this.app.clientId,
-        securityPin: this.activeOwnerPin,
-        rowNum: p.rowNum
-      });
-
+        const res = await callApi('deleteStoreProduct', {
+          clientId: this.app.clientId,
+          ownerPin: this.activeOwnerPin,
+          rowNum: p.rowNum
+        });
       if (res && res.items) {
         localStorage.setItem('pos_offline_cat_' + this.app.clientId, JSON.stringify(res.items));
         this.app.loadCatalog(res.items);
