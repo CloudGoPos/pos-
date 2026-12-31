@@ -642,20 +642,31 @@ async deleteShiftDraft(idx) {
   }
 }
 
-    renderShiftCartAndSummary() {
-    const cartEl = document.getElementById('pumpDraftCartList');
-    const sumEl = document.getElementById('pumpGroupedSummary');
-    const closeBox = document.getElementById('pumpDailyClosingBox');
-    const closeDetails = document.getElementById('pumpDailyClosingDetails');
-    const closeBtn = document.getElementById('btnCloseFuelDay');
-
-    if (this.drafts.length === 0) {
-      cartEl.innerHTML = '<div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:14px; text-align:center; font-size:12px; color:#94a3b8;">No shift readings recorded yet for today.</div>';
+renderShiftCartAndSummary() {
+      const self = this;
+      const cartEl = document.getElementById('pumpDraftCartList');
+      const sumEl = document.getElementById('pumpGroupedSummary');
+      const closeBox = document.getElementById('pumpDailyClosingBox');
+      const closeDetails = document.getElementById('pumpDailyClosingDetails');
+      const closeBtn = document.getElementById('btnCloseFuelDay');
+      cartEl.innerHTML = '';
       sumEl.innerHTML = '';
-      closeBox.style.display = 'none';
-      if (closeBtn) closeBtn.disabled = true;
+      if (this.drafts.length === 0) {
+      const emptyDiv = document.createElement('div');
+      emptyDiv.style.cssText = 'background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:14px; text-align:center; font-size:12px; color:#94a3b8;';
+      emptyDiv.innerText = 'No shift readings recorded yet for today.';
+      cartEl.appendChild(emptyDiv);
+      if (closeBox) closeBox.style.display = 'none';
+      if (closeBtn) closeBtn.style.display = 'none';
       return;
-    }
+      }
+      this.drafts.forEach(function(d) {
+      const card = document.createElement('div');
+      card.style.cssText = 'background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; gap:8px;';
+      const left = document.createElement('div');
+      const topLine = document.createElement('div');
+      topLine.style.cssText = 'font-size:13px; font-weight:bold; color:#0f172a;';
+      topLine.innerText = '👤 ' + (d.attendant || 'Attendant') + ' • ' + d.shift + ' • ' + d.pumpNo;
 
     // 1. Bigger & Clearer Recorded Shift Entries Cards
     cartEl.innerHTML = this.drafts.map((d, idx) => {
