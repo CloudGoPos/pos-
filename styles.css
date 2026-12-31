@@ -371,5 +371,19 @@
   }
 }
 
+.btn-utang-top {
+  background: #0284c7;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  font-weight: bold;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.btn-utang-top:hover { background: #0369a1; }
+
+
 
 
