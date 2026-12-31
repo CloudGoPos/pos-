@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cloudgo-pos-v45';
+const CACHE_NAME = 'cloudgo-pos-v46';
 const ASSETS = [
   './',
   './index.html',
