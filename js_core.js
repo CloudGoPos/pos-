@@ -123,24 +123,31 @@ class DirectBluetoothPrinter {
   }
 
   async connectGatt(device) {
-    const server = await device.gatt.connect();
-    const services = await server.getPrimaryServices();
+    const self = this;
+    const gatt = await device.gatt.connect();
+    const list = await gatt.getPrimaryServices();
     this.characteristic = null;
 
-    for (const service of services) {
-      const chars = await service.getCharacteristics();
-      for (const char of chars) {
-        if (char.properties.write || char.properties.writeWithoutResponse) {
-          this.characteristic = char;
-          break;
-        }
+    const known = list.filter(function(s) {
+      return self.services.includes(s.uuid);
+    });
+    const others = list.filter(function(s) {
+      return !self.services.includes(s.uuid);
+    });
+    const ordered = known.concat(others);
+
+    for (let i = 0; i < ordered.length; i++) {
+      const chList = await ordered[i].getCharacteristics();
+      const target = chList.find(function(c) {
+        return c.properties.writeWithoutResponse || c.properties.write;
+      });
+      if (target) {
+        this.characteristic = target;
+        break;
       }
-      if (this.characteristic) break;
     }
 
-    if (!this.characteristic) {
-      throw new Error("Printer does not support BLE write.");
-    }
+    if (!this.characteristic) throw new Error("No writable BLE print channel.");
   }
 
   async print(data) {
