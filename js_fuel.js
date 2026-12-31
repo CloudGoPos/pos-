@@ -411,9 +411,11 @@ async requestEditLock(forceUnlock = false) {
 
     const usedMap = {};
     this.drafts.forEach(function(entry) {
+      if (entry.isPosted) return;
       const k = String(entry.grade || '').trim().toLowerCase();
       usedMap[k] = (usedMap[k] || 0) + Number(entry.meterOut || 0);
     });
+
 
     if (this.tankList.length === 0) {
       const emptyMsg = document.createElement('div');
