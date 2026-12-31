@@ -276,6 +276,8 @@ class CashierUtangManager {
       };
 
       this.close();
+      
+      this.app.addLiveCash(this.targetAmount);
       this.app.showStatus('✅ Utang paid! Sukli: ' + formatPeso(changeAmt), '#d1fae5', '#065f46');
       if (this.app.receipt && this.app.receipt.isEnabled) {
         this.app.receipt.recordAndShow(receiptPayload);
@@ -329,6 +331,7 @@ class PosApp {
 
   async start() {
     this.setTodayDate();
+    this.initCashBadges();
     this.initNetworkIndicator();
     this.offlineSync.updateBadge();
     this.offlineSync.syncAll(true);
@@ -737,6 +740,7 @@ class PosApp {
     };
 
     this.offlineSync.enqueue(txData);
+    if (isCash) this.addLiveCash(total);
     this.receipt.recordAndShow(txData);
     this.resetForm(false);
 
@@ -758,6 +762,46 @@ class PosApp {
     this.elStatus.innerText = text;
     this.statusTimer = setTimeout(() => { this.elStatus.style.display = "none"; }, 5000);
   }
+
+    getTodayCashKey() {
+    const d = (this.elDate && this.elDate.value) ? this.elDate.value : 'today';
+    return 'cg_cash_' + this.clientId + '_' + d;
+  }
+
+  getLiveCashTotal() {
+    const raw = localStorage.getItem(this.getTodayCashKey());
+    return Math.round((parseFloat(raw) || 0) * 100) / 100;
+  }
+
+  addLiveCash(amount) {
+    const next = Math.round((this.getLiveCashTotal() + Number(amount || 0)) * 100) / 100;
+    localStorage.setItem(this.getTodayCashKey(), String(Math.max(0, next)));
+    this.updateCashBadges();
+  }
+
+  initCashBadges() {
+    const self = this;
+    ['fuelStationBox', 'retailEntryBox'].forEach(function(boxId) {
+      const box = document.getElementById(boxId);
+      if (!box || !box.firstElementChild) return;
+      const hdr = box.firstElementChild;
+      hdr.classList.add('pos-sec-hdr');
+      if (!hdr.querySelector('.cash-drawer-badge')) {
+        const badge = document.createElement('span');
+        badge.className = 'cash-drawer-badge';
+        hdr.appendChild(badge);
+      }
+    });
+    this.updateCashBadges();
+  }
+
+  updateCashBadges() {
+    const label = '💵 Cash: ' + formatPeso(this.getLiveCashTotal());
+    document.querySelectorAll('.cash-drawer-badge').forEach(function(el) {
+      el.innerText = label;
+    });
+  }
+
 }
 
 window.addEventListener('beforeunload', (e) => {
