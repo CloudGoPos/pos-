@@ -29,6 +29,264 @@ class CashierUtangManager {
   close() {
     if (this.modal) this.modal.style.display = 'none';
   }
+  
+  buildShell() {
+    const self = this;
+    this.modal.innerHTML = '';
+    const box = document.createElement('div');
+    box.className = 'return-box';
+    box.style.cssText = 'max-width:440px; max-height:90vh; overflow-y:auto;';
+
+    const top = document.createElement('div');
+    top.style.cssText = 'display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;';
+    const title = document.createElement('h3');
+    title.style.cssText = 'margin:0; font-size:16px; color:#0f172a;';
+    title.innerText = '📒 Bayad Utang (Cashier)';
+    const xBtn = document.createElement('button');
+    xBtn.type = 'button';
+    xBtn.className = 'cart-del';
+    xBtn.innerText = '✕';
+    xBtn.onclick = function() { self.close(); };
+    top.append(title, xBtn);
+
+    const search = document.createElement('input');
+    search.type = 'text';
+    search.placeholder = 'Search customer name...';
+    search.style.marginBottom = '10px';
+    search.oninput = function() { self.renderCustomerList(this.value); };
+
+    const body = document.createElement('div');
+    body.id = 'cuBody';
+    box.append(top, search, body);
+    this.modal.appendChild(box);
+  }
+  
+  renderCustomerList(query) {
+    const self = this;
+    const body = document.getElementById('cuBody');
+    if (!body) return;
+    body.innerHTML = '';
+
+    const q = String(query || '').trim().toLowerCase();
+    const matches = this.list.filter(function(c) {
+      return c.customer.toLowerCase().includes(q);
+    });
+
+    if (matches.length === 0) {
+      const emp = document.createElement('p');
+      emp.style.cssText = 'text-align:center; color:#64748b; font-size:12px; padding:16px;';
+      emp.innerText = 'No unpaid utang found.';
+      body.appendChild(emp);
+      return;
+    }
+
+    matches.forEach(function(cust) {
+      const card = document.createElement('div');
+      card.className = 'ret-item';
+      card.style.cssText = 'flex-direction:column; align-items:stretch; gap:8px; margin-bottom:8px;';
+
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex; justify-content:space-between; align-items:center;';
+      const nameEl = document.createElement('strong');
+      nameEl.style.color = '#0f172a';
+      nameEl.innerText = cust.customer;
+      const balEl = document.createElement('strong');
+      balEl.style.color = '#dc2626';
+      balEl.innerText = formatPeso(cust.totalBalance);
+      row.append(nameEl, balEl);
+
+      const btnRow = document.createElement('div');
+      btnRow.style.cssText = 'display:flex; flex-wrap:wrap; gap:6px;';
+
+      const payAllBtn = document.createElement('button');
+      payAllBtn.type = 'button';
+      payAllBtn.className = 'btn-save';
+      payAllBtn.style.cssText = 'padding:6px 10px; font-size:11px;';
+      payAllBtn.innerText = 'Pay Full (' + formatPeso(cust.totalBalance) + ')';
+      payAllBtn.onclick = function() {
+        self.openSukliForm(cust, 'ALL', cust.totalBalance);
+      };
+      btnRow.appendChild(payAllBtn);
+
+      cust.orList.forEach(function(orObj) {
+        const orBtn = document.createElement('button');
+        orBtn.type = 'button';
+        orBtn.className = 'sukli-pill';
+        orBtn.style.cssText = 'padding:6px 8px; font-size:11px;';
+        orBtn.innerText = orObj.orNo + ' (' + formatPeso(orObj.orTotal) + ')';
+        orBtn.onclick = function() {
+          self.openSukliForm(cust, orObj.orNo, orObj.orTotal);
+        };
+        btnRow.appendChild(orBtn);
+      });
+
+      card.append(row, btnRow);
+      body.appendChild(card);
+    });
+  }
+
+    openSukliForm(cust, targetOr, amount) {
+    const self = this;
+    this.selectedCust = cust;
+    this.targetOr = targetOr;
+    this.targetAmount = Math.round(amount * 100) / 100;
+
+    const body = document.getElementById('cuBody');
+    if (!body) return;
+    body.innerHTML = '';
+
+    const summary = document.createElement('div');
+    summary.style.cssText = 'background:#f1f5f9; padding:10px; border-radius:8px; margin-bottom:10px;';
+    const line1 = document.createElement('div');
+    line1.style.cssText = 'font-weight:bold; color:#0f172a; font-size:14px;';
+    line1.innerText = cust.customer + ' (' + (targetOr === 'ALL' ? 'Full Balance' : targetOr) + ')';
+    const line2 = document.createElement('div');
+    line2.style.cssText = 'font-size:16px; font-weight:bold; color:#dc2626; margin-top:4px;';
+    line2.innerText = 'Amount Due: ' + formatPeso(this.targetAmount);
+    summary.append(line1, line2);
+
+    const calcBox = document.createElement('div');
+    calcBox.className = 'sukli-box';
+
+    const row = document.createElement('div');
+    row.className = 'sukli-row';
+    const lbl = document.createElement('label');
+    lbl.style.cssText = 'margin:0; font-size:13px; color:#0f172a;';
+    lbl.innerText = '💵 Cash Tendered (₱)';
+    const inp = document.createElement('input');
+    inp.type = 'number';
+    inp.className = 'sukli-input';
+    inp.step = 'any';
+    inp.min = '0';
+    inp.placeholder = '0.00';
+    row.append(lbl, inp);
+
+    const pills = document.createElement('div');
+    pills.className = 'sukli-pills';
+
+    const sukliRow = document.createElement('div');
+    sukliRow.className = 'sukli-display';
+    const sLbl = document.createElement('span');
+    sLbl.style.cssText = 'font-size:12px; font-weight:bold; color:#475569;';
+    sLbl.innerText = 'SUKLI (CHANGE):';
+    const sVal = document.createElement('span');
+    sVal.className = 'sukli-val';
+    sVal.innerText = '₱0.00';
+    sukliRow.append(sLbl, sVal);
+
+    const actions = document.createElement('div');
+    actions.style.cssText = 'display:flex; gap:8px; margin-top:12px;';
+    const backBtn = document.createElement('button');
+    backBtn.type = 'button';
+    backBtn.className = 'btn-close';
+    backBtn.innerText = '← Back';
+    backBtn.onclick = function() { self.renderCustomerList(''); };
+
+    const okBtn = document.createElement('button');
+    okBtn.type = 'button';
+    okBtn.className = 'btn-save';
+    okBtn.style.cssText = 'flex:1; padding:10px; font-size:13px;';
+    okBtn.innerText = '✓ Confirm Payment';
+
+    function recalc() {
+      const raw = inp.value.trim();
+      const paid = parseFloat(raw) || 0;
+      if (raw === '') {
+        sVal.innerText = '₱0.00';
+        sVal.classList.remove('short');
+        okBtn.disabled = false;
+        return { paid: self.targetAmount, change: 0 };
+      }
+      const diff = Math.round((paid - self.targetAmount) * 100) / 100;
+      if (Math.sign(diff) === -1) {
+        sVal.innerText = 'Kulang: ' + formatPeso(Math.abs(diff));
+        sVal.classList.add('short');
+        okBtn.disabled = true;
+        return { paid: paid, change: 0 };
+      }
+      sVal.innerText = formatPeso(diff);
+      sVal.classList.remove('short');
+      okBtn.disabled = false;
+      return { paid: paid, change: diff };
+    }
+
+    inp.oninput = recalc;
+
+    [
+      { text: 'Exact', val: 0 },
+      { text: '+₱100', val: 100 },
+      { text: '+₱500', val: 500 },
+      { text: '+₱1,000', val: 1000 }
+    ].forEach(function(p) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = p.val === 0 ? 'sukli-pill exact' : 'sukli-pill';
+      b.innerText = p.text;
+      b.onclick = function() {
+        const cur = parseFloat(inp.value) || 0;
+        inp.value = (p.val === 0 ? self.targetAmount : cur + p.val).toFixed(2);
+        recalc();
+      };
+      pills.appendChild(b);
+    });
+
+    okBtn.onclick = function() {
+      const res = recalc();
+      if (!okBtn.disabled) self.submitPayment(res.paid, res.change, okBtn);
+    };
+
+    calcBox.append(row, pills, sukliRow);
+    actions.append(backBtn, okBtn);
+    body.append(summary, calcBox, actions);
+    setTimeout(function() { inp.focus(); }, 50);
+  }
+
+  async submitPayment(tendered, changeAmt, btn) {
+    btn.disabled = true;
+    btn.innerText = 'Saving...';
+    try {
+      await callApi('processCashierUtangPayment', {
+        clientId: this.app.clientId,
+        pin: this.app.auth.activePin,
+        customerName: this.selectedCust.customer,
+        targetOrNo: this.targetOr
+      });
+
+      const self = this;
+      const clearedOrs = this.selectedCust.orList.filter(function(o) {
+        return self.targetOr === 'ALL' || o.orNo === self.targetOr;
+      });
+
+      const receiptPayload = {
+        receiptNo: 'UTANG-CLEARANCE',
+        date: this.app.elDate.value,
+        paymentType: 'Cash',
+        remarks: this.selectedCust.customer,
+        grandTotal: this.targetAmount,
+        cashTendered: tendered,
+        changeAmount: changeAmt,
+        items: clearedOrs.map(function(o) {
+          return {
+            orNo: o.orNo,
+            orDate: o.date,
+            price: o.orTotal,
+            subItems: o.items
+          };
+        })
+      };
+
+      this.close();
+      this.app.showStatus('✅ Utang paid! Sukli: ' + formatPeso(changeAmt), '#d1fae5', '#065f46');
+      if (this.app.receipt && this.app.receipt.isEnabled) {
+        this.app.receipt.recordAndShow(receiptPayload);
+      }
+    } catch (e) {
+      btn.disabled = false;
+      btn.innerText = '✓ Confirm Payment';
+      this.app.showStatus(e.message, '#fee2e2', '#b91c1c');
+    }
+  }
+}
 
   
 class PosApp {
@@ -62,9 +320,10 @@ class PosApp {
     this.returnMgr = new ReturnManager(this);
     this.ownerMgr = new OwnerDashboardManager(this);
     this.fuelMgr = new FuelStationManager(this);
+    this.utangPayMgr = new CashierUtangManager(this);
     this.auth = new PinAuth(this.clientId, (items) => this.loadCatalog(items));
     this.offlineSync = new OfflineSyncManager(this.clientId);
-    this.utangPayMgr = new CashierUtangManager(this);
+    
 
   }
 
