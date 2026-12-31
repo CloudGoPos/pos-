@@ -790,7 +790,6 @@ async closeFuelDayNow() {
     }
   }
 }
-
 (function initMobileFuelPolish() {
   function applyGradeColors() {
     const grid = document.getElementById('fuelGradeGrid');
@@ -811,54 +810,22 @@ async closeFuelDayNow() {
 
   function setupCompactFuelHeader() {
     const fuelBox = document.getElementById('fuelStationBox');
-    const payEl = document.getElementById('paymentType');
     const remEl = document.getElementById('remarks');
-    if (!fuelBox || !payEl || !remEl) return;
+    if (!fuelBox || !remEl) return;
 
     const remWrap = remEl.parentElement;
-    if (remWrap) remWrap.classList.add('remarks-col');
+    if (remWrap) {
+      remWrap.classList.add('remarks-col');
+      remWrap.style.display = 'block';
+    }
 
-    const isFuelMode = fuelBox.style.display !== 'none';
-    if (!isFuelMode) return;
+    const oldLink = document.getElementById('fuelNoteToggleLink');
+    if (oldLink) oldLink.remove();
 
-    if (window.matchMedia('(max-width: 480px)').matches) {
+    if (fuelBox.style.display !== 'none' && window.matchMedia('(max-width: 480px)').matches) {
       const retBtn = document.querySelector('.btn-return-top');
       if (retBtn) retBtn.innerText = '↩ Void';
     }
-
-    let toggleLink = document.getElementById('fuelNoteToggleLink');
-    if (!toggleLink) {
-      toggleLink = document.createElement('span');
-      toggleLink.id = 'fuelNoteToggleLink';
-      toggleLink.className = 'note-toggle-link';
-      toggleLink.innerText = '+ Note / OR #';
-      payEl.parentElement.appendChild(toggleLink);
-
-      toggleLink.onclick = function() {
-        if (!remWrap) return;
-        const isHidden = remWrap.style.display === 'none';
-        remWrap.style.display = isHidden ? 'block' : 'none';
-        toggleLink.innerText = isHidden ? '− Hide Note' : '+ Note / OR #';
-        if (isHidden) remEl.focus();
-      };
-    }
-
-    function syncRemarksVisibility() {
-      if (!remWrap) return;
-      if (payEl.value === 'Utang') {
-        remWrap.style.display = 'block';
-        toggleLink.style.display = 'none';
-      } else {
-        toggleLink.style.display = 'inline-block';
-        if (remEl.value.trim() === '') {
-          remWrap.style.display = 'none';
-          toggleLink.innerText = '+ Note / OR #';
-        }
-      }
-    }
-
-    syncRemarksVisibility();
-    payEl.addEventListener('change', syncRemarksVisibility);
   }
 
   window.addEventListener('DOMContentLoaded', function() {
@@ -877,5 +844,4 @@ async closeFuelDayNow() {
     }
   });
 })();
-
 
