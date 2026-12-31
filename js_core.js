@@ -408,15 +408,45 @@ class ReceiptManager {
       'Payment: ' + data.paymentType + '<br>' +
       'Customer: ' + (data.remarks || 'Walk-in');
 
-    let html = '';
-    data.items.forEach(it => {
-      const dispQty = Number(Number(it.qty || 0).toFixed(3));
-      const sub = formatPeso(it.qty * it.price);
-      html += `<tr><td>${it.name}<br><small>${dispQty} ${it.unit} x ${formatPeso(it.price)}</small></td>` +
-              `<td style="text-align:right;">${sub}</td></tr>`;
+    const tbody = document.getElementById('recItems');
+    tbody.innerHTML = '';
+    const isClearance = String(data.receiptNo || '') === 'UTANG-CLEARANCE';
+
+    (data.items || []).forEach(function(it) {
+      const tr = document.createElement('tr');
+      const tdLeft = document.createElement('td');
+      const tdRight = document.createElement('td');
+      tdRight.style.textAlign = 'right';
+
+      if (isClearance) {
+        const b = document.createElement('strong');
+        b.innerText = String(it.orNo || '') + ' (' + String(it.orDate || '') + ')';
+        tdLeft.appendChild(b);
+
+        (it.subItems || []).forEach(function(sub) {
+          const line = document.createElement('div');
+          line.style.cssText = 'font-size:10px; color:#475569; padding-left:6px;';
+          line.innerText = '- ' + sub;
+          tdLeft.appendChild(line);
+        });
+
+        tdRight.innerText = formatPeso(Number(it.price || 0));
+      } else {
+        const dispQty = Number(Number(it.qty || 0).toFixed(3));
+        const sub = formatPeso(it.qty * it.price);
+        const nameEl = document.createElement('span');
+        nameEl.innerText = it.name;
+        const br = document.createElement('br');
+        const sm = document.createElement('small');
+        sm.innerText = dispQty + ' ' + it.unit + ' x ' + formatPeso(it.price);
+        tdLeft.append(nameEl, br, sm);
+        tdRight.innerText = sub;
+      }
+
+      tr.append(tdLeft, tdRight);
+      tbody.appendChild(tr);
     });
 
-    document.getElementById('recItems').innerHTML = html;
     document.getElementById('recTotal').innerText = formatPeso(data.grandTotal);
 
     const ccBox = document.getElementById('recCashChangeBox');
