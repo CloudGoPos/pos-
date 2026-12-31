@@ -161,6 +161,68 @@ class PosApp {
     if (showToast) this.showStatus("Form and cart cleared.", "#e2e8f0", "#334155");
      if (this.fuelMgr) this.fuelMgr.resetInputs();
 
+       // 1. Idagdag sa loob ng resetForm(showToast):
+      const cashIn = document.getElementById('cashTenderedInput');
+      if (cashIn) cashIn.value = '';
+      this.updateSukliDisplay();
+    
+      // 2. Idagdag ang mga bagong Sukli helper methods sa PosApp class:
+      getCartTotal() {
+        return Math.round(this.cart.reduce((sum, it) => sum + (it.qty * it.price), 0) * 100) / 100;
+      }
+    
+      setExactCash() {
+        const inp = document.getElementById('cashTenderedInput');
+        if (inp) {
+          inp.value = this.getCartTotal().toFixed(2);
+          this.updateSukliDisplay();
+        }
+      }
+    
+      addCashDenom(amount) {
+        const inp = document.getElementById('cashTenderedInput');
+        if (inp) {
+          const curr = parseFloat(inp.value) || 0;
+          inp.value = (curr + amount).toFixed(2);
+          this.updateSukliDisplay();
+        }
+      }
+    
+      onCashTenderedInput() {
+        this.updateSukliDisplay();
+      }
+    
+      updateSukliDisplay() {
+        const box = document.getElementById('sukliCalcBox');
+        const inp = document.getElementById('cashTenderedInput');
+        const out = document.getElementById('sukliAmountDisplay');
+        if (!box || !inp || !out) return false;
+    
+        const total = this.getCartTotal();
+        const isCash = this.elPayment.value === 'Cash';
+        box.style.display = (isCash && total > 0) ? 'block' : 'none';
+        if (!isCash || total <= 0) return true;
+    
+        const raw = inp.value.trim();
+        const tendered = parseFloat(raw) || 0;
+        if (raw === '') {
+          out.innerText = '₱0.00';
+          out.classList.remove('short');
+          return true;
+        }
+    
+        const diff = Math.round((tendered - total) * 100) / 100;
+        if (diff < 0) {
+          out.innerText = 'Kulang: ' + formatPeso(Math.abs(diff));
+          out.classList.add('short');
+          return false;
+        }
+        out.innerText = formatPeso(diff);
+        out.classList.remove('short');
+        return true;
+      }
+
+
   }
 
   onPaymentChange() {
@@ -175,20 +237,22 @@ class PosApp {
       ? 'Enter customer full name...'
       : 'e.g. John Doe / OR #123';
     this.updateSubmitState();
+    this.updateSukliDisplay();
   }
 
   updateSubmitState() {
     const isUtang = this.elPayment.value === 'Utang';
     const hasRemarks = this.elRemarks.value.trim().length > 0;
     const missingCustomer = isUtang && !hasRemarks;
+    const hasEnoughCash = this.updateSukliDisplay();
 
     this.elRemarks.classList.toggle('input-invalid', missingCustomer);
 
     const canSubmit = this.cart.length > 0 &&
                       this.auth.isValidClient &&
                       Boolean(this.auth.activePin) &&
-                      !missingCustomer;
-    this.elSubmitBtn.disabled = !canSubmit;
+                      !missingCustomer && hasEnoughCash;
+                      this.elSubmitBtn.disabled = !canSubmit;
   }
   showSearchDropdown() {
     if (!this.auth.activePin || this.catalogList.length === 0) return;
@@ -359,6 +423,13 @@ async submit() {
     remarks: this.elRemarks.value.trim(),
     items: [...this.cart],
     grandTotal: grandTotal
+    const grandTotal = this.getCartTotal();
+    const cashInp = document.getElementById('cashTenderedInput');
+    const rawTendered = cashInp ? parseFloat(cashInp.value) : NaN;
+    const isCash = this.elPayment.value === 'Cash';
+    const tendered = (isCash && !isNaN(rawTendered) && rawTendered > 0) ? rawTendered : grandTotal;
+    const changeAmt = isCash ? Math.max(0, Math.round((tendered - grandTotal) * 100) / 100) : 0;
+
   };
 
  this.offlineSync.enqueue(payload);
