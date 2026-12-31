@@ -73,7 +73,8 @@ class PinAuth {
         localStorage.setItem(offlinePinKey, pinVal);
         localStorage.setItem(offlineCatKey, JSON.stringify(res.items || []));
         this.overlay.style.display = 'none';
-        this.onUnlockSuccess(res.items || []);
+        this.onUnlockSuccess(res.items || [], res);
+
       } else {
         sessionStorage.removeItem('pos_pin_' + this.clientId);
         this.showError(res ? res.message : "Incorrect PIN.");
