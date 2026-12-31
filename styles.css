@@ -298,5 +298,78 @@
   cursor: pointer;
 }
 
+/* === SUKLI (CHANGE) CALCULATOR === */
+.sukli-box {
+  background: #f8fafc;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 12px;
+  margin-top: 12px;
+}
+.sukli-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.sukli-input {
+  width: 145px;
+  text-align: right;
+  font-size: 16px;
+  font-weight: bold;
+  color: #0f172a;
+}
+.sukli-pills {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 8px 0;
+}
+.sukli-pill {
+  background: #e2e8f0;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 7px 4px;
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.sukli-pill.exact {
+  background: #dbeafe;
+  color: #1d4ed8;
+  border-color: #93c5fd;
+}
+.sukli-display {
+  padding-top: 8px;
+  border-top: 1px dashed #cbd5e1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.sukli-val {
+  font-size: 18px;
+  font-weight: bold;
+  color: #059669;
+}
+.sukli-val.short {
+  color: #dc2626;
+}
+
+/* === MOBILE FUEL UI POLISH === */
+@media (max-width: 480px) {
+  .fuel-grade-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  .fuel-grade-btn {
+    padding: 8px 6px;
+  }
+  .fuel-preset-btn {
+    padding: 9px 2px;
+    font-size: 11px;
+  }
+}
+
 
 
