@@ -642,135 +642,134 @@ async deleteShiftDraft(idx) {
   }
 }
 
-renderShiftCartAndSummary() {
-      const self = this;
-      const cartEl = document.getElementById('pumpDraftCartList');
-      const sumEl = document.getElementById('pumpGroupedSummary');
-      const closeBox = document.getElementById('pumpDailyClosingBox');
-      const closeDetails = document.getElementById('pumpDailyClosingDetails');
-      const closeBtn = document.getElementById('btnCloseFuelDay');
-      cartEl.innerHTML = '';
-      sumEl.innerHTML = '';
-      if (this.drafts.length === 0) {
-      const emptyDiv = document.createElement('div');
-      emptyDiv.style.cssText = 'background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:14px; text-align:center; font-size:12px; color:#94a3b8;';
-      emptyDiv.innerText = 'No shift readings recorded yet for today.';
-      cartEl.appendChild(emptyDiv);
-      if (closeBox) closeBox.style.display = 'none';
-      if (closeBtn) closeBtn.style.display = 'none';
+    renderShiftCartAndSummary() {
+    var self = this;
+    var listEl = document.getElementById('pumpDraftCartList');
+    var sumEl = document.getElementById('pumpGroupedSummary');
+    var boxEl = document.getElementById('pumpDailyClosingBox');
+    var btnEl = document.getElementById('btnCloseFuelDay');
+    listEl.innerHTML = '';
+    sumEl.innerHTML = '';
+
+    if (this.drafts.length === 0) {
+      var msg = document.createElement('div');
+      msg.style.cssText = 'background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:14px; text-align:center; font-size:12px; color:#94a3b8;';
+      msg.innerText = 'No shift readings posted yet for today.';
+      listEl.appendChild(msg);
+      if (boxEl) boxEl.style.display = 'none';
+      if (btnEl) btnEl.style.display = 'none';
       return;
-      }
-      this.drafts.forEach(function(d) {
-      const card = document.createElement('div');
-      card.style.cssText = 'background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; gap:8px;';
-      const left = document.createElement('div');
-      const topLine = document.createElement('div');
-      topLine.style.cssText = 'font-size:13px; font-weight:bold; color:#0f172a;';
-      topLine.innerText = '👤 ' + (d.attendant || 'Attendant') + ' • ' + d.shift + ' • ' + d.pumpNo;
+    }
 
-    // 1. Bigger & Clearer Recorded Shift Entries Cards
-    cartEl.innerHTML = this.drafts.map((d, idx) => {
-      const actionBtns = this.isEditUnlocked
-        ? `<div style="display:flex; gap:6px; flex-shrink:0;">
-            <button type="button" class="btn-add" style="padding:6px 10px; font-size:11px;" onclick="posApp.fuelMgr.editShiftDraft(${idx})">✏️ Edit</button>
-            <button type="button" class="btn-void-item" style="padding:6px 10px; font-size:11px;" onclick="posApp.fuelMgr.deleteShiftDraft(${idx})">🗑️</button>
-           </div>`
-        : '';
+    var groups = {};
+    var gradeTotals = {};
 
-      return `
-        <div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <div>
-            <div style="font-size:13px; font-weight:bold; color:#0f172a;">👤 ${d.attendant || 'Attendant'} • ${d.shift} • ${d.pumpNo}</div>
-            <div style="font-size:12px; color:#334155; margin-top:2px;">⛽ <strong>${d.grade}</strong>: ${d.opening} → ${d.closing} (<strong style="color:#059669;">${d.meterOut.toFixed(2)} L</strong>)</div>
-          </div>
-          ${actionBtns}
-        </div>`;
-    }).join('');
+    this.drafts.forEach(function(entry) {
+      var card = document.createElement('div');
+      card.style.cssText = 'background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:6px;';
 
-    // 2. Group Handover Summary per Attendant & Pump #
-    const handoverGroups = {};
-    const dailyOutByGrade = {};
+      var header = document.createElement('div');
+      header.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:6px;';
 
-    this.drafts.forEach(d => {
-      const att = d.attendant || 'Attendant';
-      const hKey = `${att} (${d.shift}) — ${d.pumpNo}`;
-      if (!handoverGroups[hKey]) handoverGroups[hKey] = [];
-      handoverGroups[hKey].push(d);
-      dailyOutByGrade[d.grade] = Math.round(((dailyOutByGrade[d.grade] || 0) + d.meterOut) * 1000) / 1000;
+      var who = document.createElement('strong');
+      who.style.cssText = 'font-size:13px; color:#0f172a;';
+      who.innerText = (entry.attendant || 'Attendant') + ' • ' + entry.shift + ' • ' + entry.pumpNo;
+
+      var tag = document.createElement('span');
+      tag.style.cssText = 'background:#dbeafe; color:#1e40af; font-size:10px; font-weight:bold; padding:2px 6px; border-radius:4px;';
+      tag.innerText = entry.orNo || 'POSTED';
+
+      header.append(who, tag);
+
+      var reading = document.createElement('div');
+      reading.style.cssText = 'font-size:12px; color:#334155; margin-top:4px;';
+      reading.innerText = entry.grade + ': ' + entry.opening + ' to ' + entry.closing + ' (' + Number(entry.meterOut).toFixed(2) + ' L)';
+
+      card.append(header, reading);
+      listEl.appendChild(card);
+
+      var gk = (entry.attendant || 'Attendant') + ' (' + entry.shift + ') - ' + entry.pumpNo;
+      if (!groups[gk]) groups[gk] = [];
+      groups[gk].push(entry);
+      gradeTotals[entry.grade] = Math.round(((gradeTotals[entry.grade] || 0) + Number(entry.meterOut)) * 1000) / 1000;
     });
 
-    sumEl.innerHTML = Object.keys(handoverGroups).map(hKey => {
-      let groupTotalLiters = 0;
-      let groupGrossPeso = 0;
+    Object.keys(groups).forEach(function(gKey) {
+      var gBox = document.createElement('div');
+      gBox.style.cssText = 'background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:8px;';
 
-      const rowsHtml = handoverGroups[hKey].map(r => {
-        const prod = this.fuelItems.find(it => it.name.toLowerCase() === r.grade.toLowerCase());
-        const estSales = prod ? (r.meterOut * prod.price) : 0;
-        groupTotalLiters += r.meterOut;
-        groupGrossPeso += estSales;
+      var gTitle = document.createElement('div');
+      gTitle.style.cssText = 'font-size:12px; font-weight:bold; color:#0f172a; margin-bottom:6px;';
+      gTitle.innerText = gKey;
+      gBox.appendChild(gTitle);
 
-        return `
-          <div style="display:grid; grid-template-columns:1.2fr 1fr 1.2fr; font-size:12px; padding:4px 0; border-top:1px dashed #e2e8f0;">
-            <span>${r.grade}</span>
-            <span style="text-align:right; font-weight:bold;">${r.meterOut.toFixed(2)} L</span>
-            <span style="text-align:right; color:#0f172a; font-weight:bold;">${formatPeso(estSales)}</span>
-          </div>`;
-      }).join('');
+      var gLiters = 0;
+      var gSales = 0;
 
-      return `
-        <div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:8px;">
-          <div style="font-size:12px; font-weight:bold; color:#0f172a; margin-bottom:5px;">🤝 ${hKey}</div>
-          <div style="display:grid; grid-template-columns:1.2fr 1fr 1.2fr; font-size:10px; color:#64748b; padding-bottom:2px;">
-            <span>VARIANT</span>
-            <span style="text-align:right;">TOTAL OUT</span>
-            <span style="text-align:right;">GROSS VALUE</span>
-          </div>
-          ${rowsHtml}
-          <div style="display:grid; grid-template-columns:1.2fr 1fr 1.2fr; font-size:12px; padding-top:6px; margin-top:4px; border-top:1.5px solid #cbd5e1; font-weight:bold; color:#0f172a;">
-            <span>SUBTOTAL</span>
-            <span style="text-align:right; color:#0284c7;">${groupTotalLiters.toFixed(2)} L</span>
-            <span style="text-align:right; color:#059669;">${formatPeso(groupGrossPeso)}</span>
-          </div>
-        </div>`;
-    }).join('');
+      groups[gKey].forEach(function(item) {
+        var prod = self.fuelItems.find(function(p) {
+          return p.name.toLowerCase() === item.grade.toLowerCase();
+        });
+        var amt = prod ? (Number(item.meterOut) * prod.price) : 0;
+        gLiters += Number(item.meterOut);
+        gSales += amt;
 
-    // 3. Daily Consolidated Handover (Includes Cash POS, Deducts Utang / Bank Transfer / GCash)
-    let grandGrossPeso = 0;
-    let grandNonCashPeso = 0;
-    let grandPostCashPeso = 0;
+        var line = document.createElement('div');
+        line.style.cssText = 'display:flex; justify-content:space-between; font-size:12px; padding:3px 0; border-top:1px dashed #e2e8f0;';
+        var leftTxt = document.createElement('span');
+        leftTxt.innerText = item.grade + ' (' + Number(item.meterOut).toFixed(2) + ' L)';
+        var rightTxt = document.createElement('strong');
+        rightTxt.innerText = formatPeso(amt);
+        line.append(leftTxt, rightTxt);
+        gBox.appendChild(line);
+      });
 
-    const lines = Object.keys(dailyOutByGrade).map(gr => {
-      const outL = dailyOutByGrade[gr];
-      const allPosL = Number(this.posLitersByGrade[gr] || 0);
-      const nonCashL = Number(this.nonCashLitersByGrade[gr] || 0);
-      const nonCashPeso = Number(this.nonCashPesoByGrade[gr] || 0);
-      const prod = this.fuelItems.find(it => it.name.toLowerCase() === gr.toLowerCase());
-      const price = prod ? prod.price : 0;
+      var sub = document.createElement('div');
+      sub.style.cssText = 'display:flex; justify-content:space-between; font-size:12px; font-weight:bold; padding-top:6px; margin-top:4px; border-top:1.5px solid #cbd5e1;';
+      var subL = document.createElement('span');
+      subL.innerText = 'TOTAL (' + gLiters.toFixed(2) + ' L)';
+      var subR = document.createElement('span');
+      subR.style.color = '#059669';
+      subR.innerText = formatPeso(gSales);
+      sub.append(subL, subR);
 
-      const grossPeso = Math.round((outL * price) * 100) / 100;
-      const netPostCashL = Math.max(0, Math.round((outL - allPosL) * 1000) / 1000);
-      const netPostCashPeso = Math.round((netPostCashL * price) * 100) / 100;
+      gBox.appendChild(sub);
+      sumEl.appendChild(gBox);
+    });
 
-      grandGrossPeso += grossPeso;
-      grandNonCashPeso += nonCashPeso;
-      grandPostCashPeso += netPostCashPeso;
+    var detEl = document.getElementById('pumpDailyClosingDetails');
+    if (detEl && boxEl) {
+      detEl.innerHTML = '';
+      var grossTotal = 0;
+      var nonCashTotal = 0;
 
-      return `<div>• <strong>${gr}:</strong> ${outL.toFixed(2)} L (${formatPeso(grossPeso)}) ${nonCashL > 0 ? `<span style="color:#dc2626;">− ${nonCashL.toFixed(2)} L Utang/Bank</span>` : ''}</div>`;
-    }).join('');
+      Object.keys(gradeTotals).forEach(function(gr) {
+        var outL = gradeTotals[gr];
+        var nonCashPeso = Number(self.nonCashPesoByGrade[gr] || 0);
+        var prod = self.fuelItems.find(function(p) {
+          return p.name.toLowerCase() === gr.toLowerCase();
+        });
+        var price = prod ? prod.price : 0;
+        var gPeso = Math.round((outL * price) * 100) / 100;
+        grossTotal += gPeso;
+        nonCashTotal += nonCashPeso;
 
-    const totalCashHandover = Math.max(0, Math.round((grandGrossPeso - grandNonCashPeso) * 100) / 100);
+        var row = document.createElement('div');
+        row.innerText = gr + ': ' + outL.toFixed(2) + ' L (' + formatPeso(gPeso) + ')';
+        detEl.appendChild(row);
+      });
 
-    closeDetails.innerHTML = lines + `
-      <div style="margin-top:6px; padding-top:6px; border-top:1px solid #a7f3d0; font-size:12px;">
-        <div>Total Meter Gross Value: <strong>${formatPeso(grandGrossPeso)}</strong></div>
-        ${grandNonCashPeso > 0 ? `<div style="color:#dc2626;">Less Non-Cash POS (Utang / Bank / GCash): <strong>− ${formatPeso(grandNonCashPeso)}</strong></div>` : ''}
-        <div style="font-size:13px; color:#065f46; margin-top:3px;">💵 Total Cash Handover Expected: <strong>${formatPeso(totalCashHandover)}</strong></div>
-        <div style="font-size:11px; color:#047857;">(Unrecorded Cash to Auto-Post: ${formatPeso(grandPostCashPeso)})</div>
-      </div>`;
+      var netCash = Math.max(0, Math.round((grossTotal - nonCashTotal) * 100) / 100);
+      var cashLine = document.createElement('div');
+      cashLine.style.cssText = 'margin-top:6px; padding-top:6px; border-top:1px solid #a7f3d0; font-weight:bold; color:#065f46;';
+      cashLine.innerText = 'Expected Cash Remittance: ' + formatPeso(netCash);
+      detEl.appendChild(cashLine);
 
-    closeBox.style.display = 'block';
-    if (closeBtn) closeBtn.disabled = false;
+      boxEl.style.display = 'block';
+    }
+    if (btnEl) btnEl.style.display = 'none';
   }
+
 
 async closeFuelDayNow() {
   const ok = await uiDialog.confirm({
