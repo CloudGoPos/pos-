@@ -1,3 +1,36 @@
+class CashierUtangManager {
+  constructor(app) {
+    this.app = app;
+    this.modal = document.getElementById('cashierUtangModal');
+    this.list = [];
+    this.selectedCust = null;
+    this.targetOr = 'ALL';
+    this.targetAmount = 0;
+  }
+
+  async open() {
+    if (!this.app.auth.activePin) return;
+    this.selectedCust = null;
+    this.buildShell();
+    this.modal.style.display = 'flex';
+    const body = document.getElementById('cuBody');
+    body.innerText = 'Loading unpaid utang records...';
+    try {
+      this.list = await callApi('getCashierUtangList', {
+        clientId: this.app.clientId,
+        pin: this.app.auth.activePin
+      });
+      this.renderCustomerList('');
+    } catch (e) {
+      body.innerText = e.message;
+    }
+  }
+
+  close() {
+    if (this.modal) this.modal.style.display = 'none';
+  }
+
+  
 class PosApp {
   constructor() {
     const params = new URLSearchParams(window.location.search);
@@ -31,6 +64,7 @@ class PosApp {
     this.fuelMgr = new FuelStationManager(this);
     this.auth = new PinAuth(this.clientId, (items) => this.loadCatalog(items));
     this.offlineSync = new OfflineSyncManager(this.clientId);
+    this.utangPayMgr = new CashierUtangManager(this);
 
   }
 
@@ -84,12 +118,16 @@ class PosApp {
     this.receipt.setEnabled(boot.enableReceipt);
     this.ownerMgr.setEnabled(boot.enableOwnerGui);
     this.fuelMgr.setEnabled(boot.businessType === 'Fuel');
-        if (this.catalogList.length > 0) {
+    if (this.catalogList.length > 0) {
       this.fuelMgr.loadCatalog(this.catalogList);
     }
     this.auth.btn.innerText = "Unlock POS";
     if (triggerAutoUnlock) {
       this.auth.setStoreValidity(boot.isValidClient);
+    }
+    const uBtn = document.getElementById('btnUtangHeader');
+    if (uBtn) {
+      uBtn.style.display = boot.enableOwnerGui ? 'inline-flex' : 'none';
     }
   }
 
