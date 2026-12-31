@@ -251,10 +251,11 @@ class DirectBluetoothPrinter {
 
     const tendered = Number(data.cashTendered || 0);
     const changeAmt = Number(data.changeAmount || 0);
-    if (!isClearance && payType.toLowerCase() === 'cash' && Math.sign(tendered) === 1) {
+    if (payType.toLowerCase() === 'cash' && Math.sign(tendered) === 1) {
       escpos += this.formatRow("CASH TENDERED:", "PHP " + this.formatMoney(tendered));
       escpos += BOLD_ON + this.formatRow("CHANGE (SUKLI):", "PHP " + this.formatMoney(changeAmt)) + BOLD_OFF;
     }
+
     escpos += LINE;
 
 
