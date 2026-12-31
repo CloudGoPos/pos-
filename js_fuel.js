@@ -400,37 +400,56 @@ async requestEditLock(forceUnlock = false) {
     } catch (e) {}
   }
   renderTankDashboard() {
-    const tableEl = document.getElementById('tankMiniTable');
-    if (!tableEl) return;
+    const box = document.getElementById('tankMiniTable');
+    if (!box) return;
+    box.innerHTML = '';
 
-    const draftOutMap = {};
-    this.drafts.forEach(d => {
-      draftOutMap[d.grade] = (draftOutMap[d.grade] || 0) + Number(d.meterOut || 0);
+    const usedMap = {};
+    this.drafts.forEach(function(entry) {
+      const k = String(entry.grade || '').trim().toLowerCase();
+      usedMap[k] = (usedMap[k] || 0) + Number(entry.meterOut || 0);
     });
 
     if (this.tankList.length === 0) {
-      tableEl.innerHTML = '<div style="color:#94a3b8; font-size:11px;">No tank stocks configured yet.</div>';
+      const emptyMsg = document.createElement('div');
+      emptyMsg.style.cssText = 'color:#94a3b8; font-size:11px;';
+      emptyMsg.innerText = 'No tank stocks configured yet.';
+      box.appendChild(emptyMsg);
       return;
     }
 
-    tableEl.innerHTML = `
-      <div style="display:grid; grid-template-columns:1.2fr 1fr 1fr; font-size:10px; color:#94a3b8; border-bottom:1px solid #334155; padding-bottom:4px; margin-bottom:4px;">
-        <span>VARIANT</span>
-        <span style="text-align:right;">STARTING L</span>
-        <span style="text-align:right;">EST. REMAINING</span>
-      </div>` +
-      this.tankList.map(t => {
-        const used = draftOutMap[t.grade] || 0;
-        const rem = Math.max(0, Math.round((t.startingLiters - used) * 100) / 100);
-        const remColor = rem <= 200 ? '#f87171' : '#34d399';
-        return `
-          <div style="display:grid; grid-template-columns:1.2fr 1fr 1fr; padding:3px 0; border-bottom:1px dashed #1e293b;">
-            <strong>${t.grade}</strong>
-            <span style="text-align:right; color:#cbd5e1;">${t.startingLiters.toLocaleString()} L</span>
-            <strong style="text-align:right; color:${remColor};">${rem.toLocaleString()} L</strong>
-          </div>`;
-      }).join('');
+    const hdr = document.createElement('div');
+    hdr.style.cssText = 'display:grid; grid-template-columns:1.3fr 1fr; font-size:10px; color:#94a3b8; border-bottom:1px solid #334155; padding-bottom:4px; margin-bottom:4px;';
+    const hLeft = document.createElement('span');
+    hLeft.innerText = 'VARIANT';
+    const hRight = document.createElement('span');
+    hRight.style.textAlign = 'right';
+    hRight.innerText = 'EST. REMAINING';
+    hdr.append(hLeft, hRight);
+    box.appendChild(hdr);
+
+    this.tankList.forEach(function(tank) {
+      const k = String(tank.grade || '').trim().toLowerCase();
+      const used = usedMap[k] || 0;
+      const rem = Math.max(0, Math.round((Number(tank.startingLiters || 0) - used) * 100) / 100);
+      const isLow = !(rem > 200);
+
+      const row = document.createElement('div');
+      row.style.cssText = 'display:grid; grid-template-columns:1.3fr 1fr; padding:4px 0; border-bottom:1px dashed #1e293b;';
+
+      const nameEl = document.createElement('strong');
+      nameEl.innerText = tank.grade;
+
+      const remEl = document.createElement('strong');
+      remEl.style.textAlign = 'right';
+      remEl.style.color = isLow ? '#f87171' : '#34d399';
+      remEl.innerText = rem.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' L';
+
+      row.append(nameEl, remEl);
+      box.appendChild(row);
+    });
   }
+
 
   selectShiftTap(val) {
     this.selectedShift = val;
