@@ -788,3 +788,91 @@ async closeFuelDayNow() {
   }
 }
 
+(function initMobileFuelPolish() {
+  function applyGradeColors() {
+    const grid = document.getElementById('fuelGradeGrid');
+    if (!grid) return;
+    const btns = grid.querySelectorAll('.fuel-grade-btn');
+    btns.forEach(function(btn) {
+      const txt = btn.innerText.toLowerCase();
+      btn.classList.remove('grade-unleaded', 'grade-premium', 'grade-diesel');
+      if (txt.includes('unleaded') || txt.includes('regular') || txt.includes('91')) {
+        btn.classList.add('grade-unleaded');
+      } else if (txt.includes('premium') || txt.includes('95') || txt.includes('97')) {
+        btn.classList.add('grade-premium');
+      } else if (txt.includes('diesel')) {
+        btn.classList.add('grade-diesel');
+      }
+    });
+  }
+
+  function setupCompactFuelHeader() {
+    const fuelBox = document.getElementById('fuelStationBox');
+    const payEl = document.getElementById('paymentType');
+    const remEl = document.getElementById('remarks');
+    if (!fuelBox || !payEl || !remEl) return;
+
+    const remWrap = remEl.parentElement;
+    if (remWrap) remWrap.classList.add('remarks-col');
+
+    const isFuelMode = fuelBox.style.display !== 'none';
+    if (!isFuelMode) return;
+
+    if (window.matchMedia('(max-width: 480px)').matches) {
+      const retBtn = document.querySelector('.btn-return-top');
+      if (retBtn) retBtn.innerText = '↩ Void';
+    }
+
+    let toggleLink = document.getElementById('fuelNoteToggleLink');
+    if (!toggleLink) {
+      toggleLink = document.createElement('span');
+      toggleLink.id = 'fuelNoteToggleLink';
+      toggleLink.className = 'note-toggle-link';
+      toggleLink.innerText = '+ Note / OR #';
+      payEl.parentElement.appendChild(toggleLink);
+
+      toggleLink.onclick = function() {
+        if (!remWrap) return;
+        const isHidden = remWrap.style.display === 'none';
+        remWrap.style.display = isHidden ? 'block' : 'none';
+        toggleLink.innerText = isHidden ? '− Hide Note' : '+ Note / OR #';
+        if (isHidden) remEl.focus();
+      };
+    }
+
+    function syncRemarksVisibility() {
+      if (!remWrap) return;
+      if (payEl.value === 'Utang') {
+        remWrap.style.display = 'block';
+        toggleLink.style.display = 'none';
+      } else {
+        toggleLink.style.display = 'inline-block';
+        if (remEl.value.trim() === '') {
+          remWrap.style.display = 'none';
+          toggleLink.innerText = '+ Note / OR #';
+        }
+      }
+    }
+
+    syncRemarksVisibility();
+    payEl.addEventListener('change', syncRemarksVisibility);
+  }
+
+  window.addEventListener('DOMContentLoaded', function() {
+    const grid = document.getElementById('fuelGradeGrid');
+    if (grid) {
+      const obs = new MutationObserver(applyGradeColors);
+      obs.observe(grid, { childList: true, subtree: true });
+      applyGradeColors();
+    }
+
+    const fuelBox = document.getElementById('fuelStationBox');
+    if (fuelBox) {
+      const boxObs = new MutationObserver(setupCompactFuelHeader);
+      boxObs.observe(fuelBox, { attributes: true, attributeFilter: ['style'] });
+      setupCompactFuelHeader();
+    }
+  });
+})();
+
+
