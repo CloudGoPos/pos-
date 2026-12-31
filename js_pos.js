@@ -474,7 +474,7 @@ class PosApp {
     const inp = document.getElementById('cashTenderedInput');
     if (inp) {
       inp.value = this.getCartTotal().toFixed(2);
-      this.updateSukliDisplay();
+      this.updateSubmitState();
     }
   }
 
@@ -483,13 +483,14 @@ class PosApp {
     if (inp) {
       const cur = parseFloat(inp.value) || 0;
       inp.value = (cur + val).toFixed(2);
-      this.updateSukliDisplay();
+      this.updateSubmitState();
     }
   }
 
   onCashTenderedInput() {
-    this.updateSukliDisplay();
+    this.updateSubmitState();
   }
+
 
   updateSukliDisplay() {
     const box = document.getElementById('sukliCalcBox');
@@ -709,6 +710,11 @@ class PosApp {
       this.showStatus("Select a date.", "#fee2e2", "#b91c1c");
       return;
     }
+    if (!this.updateSukliDisplay()) {
+      this.showStatus("Kulang ang Cash Tendered.", "#fee2e2", "#b91c1c");
+      return;
+    }
+
 
     const total = this.getCartTotal();
     const cashInp = document.getElementById('cashTenderedInput');
