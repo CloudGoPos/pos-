@@ -158,7 +158,25 @@
       <div id="offlineSyncBtn" style="display:none; background:#fef3c7; color:#92400e; border:1px solid #f59e0b; border-radius:8px; padding:8px 12px; margin-bottom:10px; font-size:12px; font-weight:bold; text-align:center; cursor:pointer;" onclick="posApp.offlineSync.openModal()">
         🟡 1 offline receipt waiting to sync — Tap to view
       </div>
-    
+      
+      <div id="sukliCalcBox" class="sukli-box" style="display:none;">
+      <div class="sukli-row">
+        <label for="cashTenderedInput" style="margin:0; font-size:13px; color:#0f172a;">💵 Cash Tendered (₱)</label>
+        <input type="number" id="cashTenderedInput" class="sukli-input" step="any" min="0" placeholder="0.00" oninput="posApp.onCashTenderedInput()">
+      </div>
+      <div class="sukli-pills">
+        <button type="button" class="sukli-pill exact" onclick="posApp.setExactCash()">Exact</button>
+        <button type="button" class="sukli-pill" onclick="posApp.addCashDenom(100)">+₱100</button>
+        <button type="button" class="sukli-pill" onclick="posApp.addCashDenom(500)">+₱500</button>
+        <button type="button" class="sukli-pill" onclick="posApp.addCashDenom(1000)">+₱1,000</button>
+      </div>
+      <div class="sukli-display">
+        <span style="font-size:12px; font-weight:bold; color:#475569;">SUKLI (CHANGE):</span>
+        <span id="sukliAmountDisplay" class="sukli-val">₱0.00</span>
+      </div>
+    </div>
+
+      
       <!-- Bottom Action Buttons -->
       <div class="action-btns">
         <button type="button" class="btn-reset" onclick="posApp.resetForm(true)">Clear</button>
@@ -194,6 +212,7 @@
       <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:14px;">
         <span>TOTAL:</span>
         <span id="recTotal">₱0.00</span>
+        <div id="recCashChangeBox" style="display:none; font-size:12px; margin-top:4px; line-height:1.4;"></div>
       </div>
       <div class="receipt-line"></div>
       <p style="font-size:10px;">Thank you for your purchase!</p>
