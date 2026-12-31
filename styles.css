@@ -385,5 +385,52 @@
 .btn-utang-top:hover { background: #0369a1; }
 
 
+/* === MOBILE FUEL UI POLISH (V46) === */
+.fuel-grade-btn.grade-unleaded { border-left: 4px solid #10b981; }
+.fuel-grade-btn.grade-premium  { border-left: 4px solid #ef4444; }
+.fuel-grade-btn.grade-diesel   { border-left: 4px solid #f59e0b; }
+
+.fuel-grade-btn.active.grade-unleaded { border-color: #10b981; background: #064e3b; }
+.fuel-grade-btn.active.grade-premium  { border-color: #ef4444; background: #7f1d1d; }
+.fuel-grade-btn.active.grade-diesel   { border-color: #f59e0b; background: #78350f; }
+
+.note-toggle-link {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: bold;
+  color: #0284c7;
+  cursor: pointer;
+  margin-top: 4px;
+}
+
+@media (max-width: 540px) {
+  .grid-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .grid-3 .remarks-col {
+    grid-column: 1 / -1;
+  }
+  .fuel-grade-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .fuel-grade-btn {
+    padding: 8px 4px;
+    font-size: 12px;
+  }
+  .action-btns {
+    position: sticky;
+    bottom: 0;
+    background: #ffffff;
+    padding: 10px 0 6px;
+    border-top: 1px solid #e2e8f0;
+    z-index: 20;
+  }
+}
+
+
+
 
 
