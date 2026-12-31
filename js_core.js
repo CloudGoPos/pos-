@@ -246,9 +246,17 @@ class DirectBluetoothPrinter {
    });
 
    escpos += LINE;
-   const totalLabel = isClearance ? "TOTAL CLEARED:" : "TOTAL:";
-   escpos += BOLD_ON + this.formatRow(totalLabel, "PHP " + this.formatMoney(grandTotal)) + BOLD_OFF;
-   escpos += LINE;
+    const totalLabel = isClearance ? "TOTAL CLEARED:" : "TOTAL:";
+    escpos += BOLD_ON + this.formatRow(totalLabel, "PHP " + this.formatMoney(grandTotal)) + BOLD_OFF;
+
+    const tendered = Number(data.cashTendered || 0);
+    const changeAmt = Number(data.changeAmount || 0);
+    if (!isClearance && payType.toLowerCase() === 'cash' && Math.sign(tendered) === 1) {
+      escpos += this.formatRow("CASH TENDERED:", "PHP " + this.formatMoney(tendered));
+      escpos += BOLD_ON + this.formatRow("CHANGE (SUKLI):", "PHP " + this.formatMoney(changeAmt)) + BOLD_OFF;
+    }
+    escpos += LINE;
+
 
       escpos += ALIGN_LEFT;
       escpos += "\nReceived by / Signature:\n\n";
@@ -409,7 +417,39 @@ class ReceiptManager {
 
     document.getElementById('recItems').innerHTML = html;
     document.getElementById('recTotal').innerText = formatPeso(data.grandTotal);
+
+    const ccBox = document.getElementById('recCashChangeBox');
+    if (ccBox) {
+      ccBox.innerHTML = '';
+      const tendered = Number(data.cashTendered || 0);
+      const changeAmt = Number(data.changeAmount || 0);
+      if (data.paymentType === 'Cash' && Math.sign(tendered) === 1) {
+        ccBox.style.display = 'block';
+
+        const r1 = document.createElement('div');
+        r1.style.cssText = 'display:flex; justify-content:space-between;';
+        const l1 = document.createElement('span');
+        l1.innerText = 'Cash Tendered:';
+        const v1 = document.createElement('span');
+        v1.innerText = formatPeso(tendered);
+        r1.append(l1, v1);
+
+        const r2 = document.createElement('div');
+        r2.style.cssText = 'display:flex; justify-content:space-between; font-weight:bold; color:#059669;';
+        const l2 = document.createElement('span');
+        l2.innerText = 'Change (Sukli):';
+        const v2 = document.createElement('span');
+        v2.innerText = formatPeso(changeAmt);
+        r2.append(l2, v2);
+
+        ccBox.append(r1, r2);
+      } else {
+        ccBox.style.display = 'none';
+      }
+    }
+
     this.modal.style.display = 'flex';
+
 }
   
 close() {
