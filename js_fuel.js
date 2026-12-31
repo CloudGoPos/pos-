@@ -123,12 +123,15 @@ class FuelStationManager {
   }
 
   setPresetPeso(amount) {
-    const pesoEl = document.getElementById('fuelPesoInput');
-    if (!pesoEl) return;
-    const current = parseFloat(pesoEl.value) || 0;
-    pesoEl.value = current + Number(amount || 0);
+    if (!this.selectedGrade) {
+      this.app.showStatus("Select a fuel grade first.", "#fef3c7", "#92400e");
+      return;
+    }
+    this.elPeso.value = amount;
     this.onPesoInput();
+    this.addFuelToCart();
   }
+
 
   onPesoInput() {
     const grade = this.fuelItems[this.selectedIdx];
