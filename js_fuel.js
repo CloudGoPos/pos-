@@ -118,9 +118,8 @@ class FuelStationManager {
     this.selectedIdx = idx;
     this.renderGrades();
     this.onPesoInput();
-    const pesoEl = document.getElementById('fuelPesoInput');
-    if (pesoEl) pesoEl.focus();
   }
+
 
   setPresetPeso(amount) {
     const grade = this.fuelItems[this.selectedIdx];
@@ -847,4 +846,13 @@ async closeFuelDayNow() {
     }
   });
 })();
+
+    const grid = document.getElementById('fuelGradeGrid');
+    if (grid && !document.getElementById('fuelHelperNote')) {
+      const note = document.createElement('p');
+      note.id = 'fuelHelperNote';
+      note.className = 'fuel-helper-note';
+      note.innerText = 'Tap preset amount or type below for custom amount / liters:';
+      grid.parentNode.insertBefore(note, grid.nextSibling);
+    }
 
