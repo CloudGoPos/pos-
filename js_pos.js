@@ -323,7 +323,11 @@ class PosApp {
     this.ownerMgr = new OwnerDashboardManager(this);
     this.fuelMgr = new FuelStationManager(this);
     this.utangPayMgr = new CashierUtangManager(this);
-    this.auth = new PinAuth(this.clientId, (items) => this.loadCatalog(items));
+    const self = this;
+    this.auth = new PinAuth(this.clientId, function(items, meta) {
+      self.loadCatalog(items, meta);
+    });
+
     this.offlineSync = new OfflineSyncManager(this.clientId);
     
 
@@ -380,6 +384,9 @@ class PosApp {
     this.receipt.setEnabled(boot.enableReceipt);
     this.ownerMgr.setEnabled(boot.enableOwnerGui);
     this.fuelMgr.setEnabled(boot.businessType === 'Fuel');
+    this.isCashHidden = (boot.businessType !== 'Fuel');
+    this.updateCashBadges();
+
     if (this.catalogList.length > 0) {
       this.fuelMgr.loadCatalog(this.catalogList);
     }
@@ -425,16 +432,20 @@ class PosApp {
 }
 
 
-  loadCatalog(items) {
+  loadCatalog(items, meta) {
     this.masterMap = {};
     this.catalogList = items || [];
-    this.catalogList.forEach(item => {
-    this.masterMap[item.name.toLowerCase()] = item;
-    });
+    this.catalogList.forEach(function(item) {
+      this.masterMap[item.name.toLowerCase()] = item;
+    }, this);
     this.resetEntryBox();
     this.renderCart();
-    this.fuelMgr.loadCatalog(this.catalogList);  
+    this.fuelMgr.loadCatalog(this.catalogList);
+    if (meta && meta.todayCashTotal !== undefined) {
+      this.syncLiveCashFromServer(Number(meta.todayCashTotal || 0));
+    }
   }
+
 
   resetEntryBox() {
     this.elName.value = '';
@@ -779,28 +790,54 @@ class PosApp {
     this.updateCashBadges();
   }
 
-  initCashBadges() {
-    const self = this;
-    ['fuelStationBox', 'retailEntryBox'].forEach(function(boxId) {
-      const box = document.getElementById(boxId);
-      if (!box || !box.firstElementChild) return;
-      const hdr = box.firstElementChild;
-      hdr.classList.add('pos-sec-hdr');
-      if (!hdr.querySelector('.cash-drawer-badge')) {
-        const badge = document.createElement('span');
-        badge.className = 'cash-drawer-badge';
-        hdr.appendChild(badge);
-      }
-    });
-    this.updateCashBadges();
+initCashBadges() {
+  var self = this;
+  this.isCashHidden = false;
+  var boxIds = ['fuelStationBox', 'retailEntryBox'];
+  for (var i = 0; i < boxIds.length; i++) {
+    var box = document.getElementById(boxIds[i]);
+    if (!box || !box.firstElementChild) continue;
+    var hdr = box.firstElementChild;
+    hdr.classList.add('pos-sec-hdr');
+    if (!hdr.querySelector('.cash-drawer-badge')) {
+      var badge = document.createElement('span');
+      badge.className = 'cash-drawer-badge';
+      badge.style.cursor = 'pointer';
+      badge.onclick = function() {
+        self.isCashHidden = !self.isCashHidden;
+        self.updateCashBadges();
+      };
+      hdr.appendChild(badge);
+    }
   }
+  this.updateCashBadges();
+}
 
-  updateCashBadges() {
-    const label = '💵 Cash: ' + formatPeso(this.getLiveCashTotal());
-    document.querySelectorAll('.cash-drawer-badge').forEach(function(el) {
-      el.innerText = label;
-    });
+updateCashBadges() {
+  var val = this.isCashHidden ? '•••••' : formatPeso(this.getLiveCashTotal());
+  var label = '💵 Cash: ' + val;
+  var badges = document.querySelectorAll('.cash-drawer-badge');
+  for (var i = 0; i < badges.length; i++) {
+    badges[i].innerText = label;
   }
+}
+
+syncLiveCashFromServer(serverCash) {
+  var offlineCash = 0;
+  var today = this.elDate ? this.elDate.value : '';
+  if (this.offlineSync) {
+    var q = this.offlineSync.getQueue();
+    for (var i = 0; i < q.length; i++) {
+      if (q[i].date === today && q[i].paymentType === 'Cash') {
+        offlineCash += Number(q[i].grandTotal || 0);
+      }
+    }
+  }
+  var total = Math.round((serverCash + offlineCash) * 100) / 100;
+  localStorage.setItem(this.getTodayCashKey(), String(Math.max(0, total)));
+  this.updateCashBadges();
+}
+
 
 }
 
