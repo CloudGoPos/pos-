@@ -665,30 +665,20 @@ async deleteShiftDraft(idx) {
 
     var groups = {};
     var gradeTotals = {};
+    var orGroups = {};
 
     this.drafts.forEach(function(entry) {
-      var card = document.createElement('div');
-      card.style.cssText = 'background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:6px;';
-
-      var header = document.createElement('div');
-      header.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:6px;';
-
-      var who = document.createElement('strong');
-      who.style.cssText = 'font-size:13px; color:#0f172a;';
-      who.innerText = (entry.attendant || 'Attendant') + ' • ' + entry.shift + ' • ' + entry.pumpNo;
-
-      var tag = document.createElement('span');
-      tag.style.cssText = 'background:#dbeafe; color:#1e40af; font-size:10px; font-weight:bold; padding:2px 6px; border-radius:4px;';
-      tag.innerText = entry.orNo || 'POSTED';
-
-      header.append(who, tag);
-
-      var reading = document.createElement('div');
-      reading.style.cssText = 'font-size:12px; color:#334155; margin-top:4px;';
-      reading.innerText = entry.grade + ': ' + entry.opening + ' to ' + entry.closing + ' (' + Number(entry.meterOut).toFixed(2) + ' L)';
-
-      card.append(header, reading);
-      listEl.appendChild(card);
+      var orKey = entry.orNo || ('SHIFT-' + entry.shift + '-' + entry.pumpNo);
+      if (!orGroups[orKey]) {
+        orGroups[orKey] = {
+          orNo: entry.orNo || 'POSTED',
+          attendant: entry.attendant || 'Attendant',
+          shift: entry.shift,
+          pumpNo: entry.pumpNo,
+          items: []
+        };
+      }
+      orGroups[orKey].items.push(entry);
 
       var gk = (entry.attendant || 'Attendant') + ' (' + entry.shift + ') - ' + entry.pumpNo;
       if (!groups[gk]) groups[gk] = [];
@@ -696,47 +686,28 @@ async deleteShiftDraft(idx) {
       gradeTotals[entry.grade] = Math.round(((gradeTotals[entry.grade] || 0) + Number(entry.meterOut)) * 1000) / 1000;
     });
 
-    Object.keys(groups).forEach(function(gKey) {
-      var gBox = document.createElement('div');
-      gBox.style.cssText = 'background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:8px;';
 
-      var gTitle = document.createElement('div');
-      gTitle.style.cssText = 'font-size:12px; font-weight:bold; color:#0f172a; margin-bottom:6px;';
-      gTitle.innerText = gKey;
-      gBox.appendChild(gTitle);
+    Object.keys(orGroups).forEach(function(k) {
+      var grp = orGroups[k];
+      var card = document.createElement('div');
+      card.className = 'ret-item';
+      card.style.display = 'block';
+      card.style.background = '#fff';
+      card.style.padding = '10px';
+      card.style.marginBottom = '6px';
+      card.style.borderRadius = '8px';
 
-      var gLiters = 0;
-      var gSales = 0;
+      var head = document.createElement('strong');
+      head.textContent = grp.attendant + ' • ' + grp.shift + ' • ' + grp.pumpNo + ' [' + grp.orNo + ']';
+      card.appendChild(head);
 
-      groups[gKey].forEach(function(item) {
-        var prod = self.fuelItems.find(function(p) {
-          return p.name.toLowerCase() === item.grade.toLowerCase();
-        });
-        var amt = prod ? (Number(item.meterOut) * prod.price) : 0;
-        gLiters += Number(item.meterOut);
-        gSales += amt;
-
+      grp.items.forEach(function(it) {
         var line = document.createElement('div');
-        line.style.cssText = 'display:flex; justify-content:space-between; font-size:12px; padding:3px 0; border-top:1px dashed #e2e8f0;';
-        var leftTxt = document.createElement('span');
-        leftTxt.innerText = item.grade + ' (' + Number(item.meterOut).toFixed(2) + ' L)';
-        var rightTxt = document.createElement('strong');
-        rightTxt.innerText = formatPeso(amt);
-        line.append(leftTxt, rightTxt);
-        gBox.appendChild(line);
+        line.textContent = it.grade + ': ' + it.opening + ' to ' + it.closing + ' (' + Number(it.meterOut).toFixed(2) + ' L)';
+        card.appendChild(line);
       });
 
-      var sub = document.createElement('div');
-      sub.style.cssText = 'display:flex; justify-content:space-between; font-size:12px; font-weight:bold; padding-top:6px; margin-top:4px; border-top:1.5px solid #cbd5e1;';
-      var subL = document.createElement('span');
-      subL.innerText = 'TOTAL (' + gLiters.toFixed(2) + ' L)';
-      var subR = document.createElement('span');
-      subR.style.color = '#059669';
-      subR.innerText = formatPeso(gSales);
-      sub.append(subL, subR);
-
-      gBox.appendChild(sub);
-      sumEl.appendChild(gBox);
+      listEl.appendChild(card);
     });
 
   
