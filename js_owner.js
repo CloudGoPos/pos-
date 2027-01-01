@@ -515,6 +515,11 @@ class OwnerDashboardManager {
         <div class="ret-item"><span>📒 Utang (Credit)</span><strong style="color:#dc2626;">${formatPeso(d.todayUtang || 0)}</strong></div>
       </div>
     `;
+
+      if (typeof OwnerRemittanceWidget !== 'undefined') {
+      OwnerRemittanceWidget.mount();
+    }
+
   }
   renderMonthlyShellView(d) {
     const el = document.getElementById('dashSubMonthly');
@@ -2360,24 +2365,22 @@ window.addEventListener('DOMContentLoaded', function() {
 
 
 
-  mount: function() {
-    var host = document.getElementById('ownerOverview') ||
-               document.getElementById('ownerOverviewTab') ||
-               document.querySelector('#ownerDashModal .owner-body') ||
-               document.querySelector('#ownerDashboardModal .owner-body') ||
-               document.querySelector('.owner-overview');
-
-    if (!host) {
-      var kpi = document.getElementById('ownSalesToday') || document.getElementById('ownTotalSales');
-      if (kpi) host = kpi.closest('.owner-tab-content') || kpi.parentElement.parentElement;
+  getOwnerPin: function() {
+    if (typeof posApp !== 'undefined' && posApp.ownerMgr) {
+      return posApp.ownerMgr.activeOwnerPin || '';
     }
+    return '';
+  },
+
+  mount: function() {
+    var host = document.getElementById('dashSubToday') || document.getElementById('ownerTabOverview');
     if (!host) return;
 
     var card = document.getElementById('ownerRemittanceCard');
     if (!card) {
       card = document.createElement('div');
       card.id = 'ownerRemittanceCard';
-      card.style.cssText = 'background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:10px; padding:12px; margin:10px 0;';
+      card.style.cssText = 'background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:10px; padding:12px; margin-bottom:12px;';
       host.insertBefore(card, host.firstChild);
     }
     this.load(card);
