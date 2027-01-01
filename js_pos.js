@@ -868,7 +868,7 @@ window.addEventListener('online', function() {
 
 var lastKnownPosDate = new Date().toLocaleDateString('en-CA');
 setInterval(async function() {
-  var nowDate = new Date().toLocaleDateString('en-CA');
+  var nowDate = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
   if (nowDate !== lastKnownPosDate) {
     lastKnownPosDate = nowDate;
     if (typeof posApp !== 'undefined' && posApp.elDate) {
