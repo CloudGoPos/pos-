@@ -672,6 +672,9 @@ addPayRow(parent, label, val, color) {
       <div style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase; margin-bottom:6px;">Top Selling Items</div>
       <div style="background:#fff; padding:4px 12px; border-radius:8px; border:1px solid #e2e8f0;">${topHtml}</div>
     `;
+      var mGrid = bodyEl.querySelector('.kpi-grid');
+      if (mGrid) mGrid.style.gridTemplateColumns = '1fr 1fr';
+
   }
 
   renderExpensesTab(d) {
