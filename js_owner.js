@@ -2247,9 +2247,9 @@ var OwnerRemittanceWidget = {
     } catch (e) {
       card.innerText = 'Remittance Error: ' + e.message;
     }
-  }
+  },
 
-      render: function(card) {
+    render: function(card) {
     var self = this;
     var s = this.summary;
     card.innerHTML = '';
