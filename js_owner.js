@@ -654,6 +654,7 @@ class OwnerDashboardManager {
 
       <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:12px;">
         <div class="ret-item"><span>💵 Net Cash (After Cash Exp.)</span><strong style="color:#059669;">${formatPeso(netCashMonth)}</strong></div>
+        <div class="ret-item"><span>🏦 Total Cash Collected (Month)</span><strong style="color:#0284c7;">${formatPeso(rep.monthCollected || 0)}</strong></div>
         <div class="ret-item"><span>📱 GCash / Bank</span><strong>${formatPeso(rep.digitalSales || 0)}</strong></div>
         <div class="ret-item"><span>📒 Utang Issued</span><strong style="color:#dc2626;">${formatPeso(rep.monthUtang || 0)}</strong></div>
       </div>
@@ -2343,8 +2344,26 @@ var OwnerRemittanceWidget = {
     btnInit.innerText = 'Set Initial Float';
     btnInit.onclick = function() { self.save(true, inp.value, btnInit, card); };
 
-    row.append(btnSave, btnInit);
+     row.append(btnSave, btnInit);
     card.append(title, info, curBox, inp, tomLine, row);
+
+    if (s.recentCollections && s.recentCollections.length > 0) {
+      var histBox = document.createElement('div');
+      histBox.style.cssText = 'margin-top:10px; padding-top:8px; border-top:1px dashed #cbd5e1; font-size:11px; color:#475569;';
+      var hTitle = document.createElement('div');
+      hTitle.style.cssText = 'font-weight:bold; color:#0f172a; margin-bottom:4px;';
+      hTitle.innerText = '📜 Recent Collections (Last 5):';
+      histBox.appendChild(hTitle);
+
+      s.recentCollections.forEach(function(item) {
+        var line = document.createElement('div');
+        line.style.cssText = 'display:flex; justify-content:space-between; padding:2px 0;';
+        line.innerText = item.date + ' • Collected: ' + formatPeso(item.collected) + ' (Left: ' + formatPeso(item.floatLeft) + ')';
+        histBox.appendChild(line);
+      });
+      card.appendChild(histBox);
+    }
+
   },
 
   save: async function(isInitial, rawVal, btn, card) {
