@@ -852,3 +852,15 @@ window.addEventListener('beforeunload', (e) => {
 
 const posApp = new PosApp();
 window.onload = () => posApp.start();
+
+window.addEventListener('online', function() {
+  setTimeout(async function() {
+    if (typeof posApp !== 'undefined' && posApp.clientId && posApp.syncLiveCashFromServer) {
+      try {
+        var res = await callApi('getCashFloatSummary', { clientId: posApp.clientId });
+        posApp.syncLiveCashFromServer(Number(res.currentDrawerCash || 0));
+      } catch (e) {}
+    }
+  }, 4000);
+});
+
