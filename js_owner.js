@@ -46,50 +46,87 @@ class ReturnManager {
     }
   }
 
-  render(rows) {
-    this.lastRows = rows;
-    if (rows.length === 0) {
+    buildDisplayEntries(rows) {
+    var list = [];
+    var shfMap = {};
+    rows.forEach(function(r) {
+      var orStr = String(r.orNo || '');
+      if (orStr.indexOf('SHF-') === 0) {
+        if (!shfMap[orStr]) {
+          shfMap[orStr] = {
+            isShift: true,
+            orNo: orStr,
+            date: r.date,
+            remarks: r.remarks,
+            total: 0,
+            rowNums: [],
+            labels: []
+          };
+          list.push(shfMap[orStr]);
+        }
+        shfMap[orStr].total += Number(r.total || 0);
+        shfMap[orStr].rowNums.push(r.rowNum);
+        shfMap[orStr].labels.push(r.itemName + ' (' + r.qty + ' ' + r.unit + ')');
+      } else {
+        list.push({ isShift: false, raw: r, rowNums: [r.rowNum] });
+      }
+    });
+    return list;
+  }
+
+
+    render(rows) {
+    this.lastRows = this.buildDisplayEntries(rows || []);
+    this.list.textContent = '';
+    if (this.lastRows.length === 0) {
       this.footer.style.display = 'none';
-      this.list.innerHTML = '<p style="text-align:center; color:#64748b; font-size:12px; margin-top:20px;">No matching transactions found.</p>';
+      this.list.textContent = 'No matching transactions found.';
       return;
     }
-
+    var self = this;
     document.getElementById('selectAllRet').checked = false;
     this.footer.style.display = 'flex';
-    this.list.innerHTML = rows.map((r, idx) => `
-      <div class="ret-item">
-        <div class="ret-left">
-          <input type="checkbox" class="ret-chk item-ret-chk" value="${r.rowNum}" onchange="posApp.returnMgr.updateCount()">
-          <div>
-            <strong>${r.itemName}</strong> (${r.qty} ${r.unit}) — <strong style="color:#059669;">${formatPeso(r.total)}</strong><br>
-            <small style="color:#64748b;">${r.orNo} | ${r.date} | ${r.payment} | ${r.remarks}</small>
-          </div>
-        </div>
-        <button type="button" class="btn-void-item" onclick="posApp.returnMgr.voidByIndex(${idx}, this)">Void</button>
-      </div>
-    `).join('');
-    this.updateCount();
-  }
 
-  toggleAll(checked) {
-    document.querySelectorAll('.item-ret-chk').forEach(chk => { chk.checked = checked; });
-    this.updateCount();
-  }
+    this.lastRows.forEach(function(item, idx) {
+      var card = document.createElement('div');
+      card.className = 'ret-item';
+      var info = document.createElement('div');
+      var title = document.createElement('strong');
+      var sub = document.createElement('div');
+      sub.style.fontSize = '11px';
+      sub.style.color = '#64748b';
 
-  updateCount() {
-    const checkedCount = document.querySelectorAll('.item-ret-chk:checked').length;
-    const btn = document.getElementById('voidSelectedBtn');
-    btn.disabled = checkedCount === 0;
-    btn.innerText = `Void Selected (${checkedCount})`;
+      if (item.isShift) {
+        title.textContent = '⛽ ' + item.orNo + ' — ' + formatPeso(item.total);
+        sub.textContent = item.date + ' | ' + item.remarks + ' | ' + item.labels.join(', ');
+      } else {
+        var r = item.raw;
+        title.textContent = r.itemName + ' (' + r.qty + ' ' + r.unit + ') — ' + formatPeso(r.total);
+        sub.textContent = r.orNo + ' | ' + r.date + ' | ' + r.payment + ' | ' + r.remarks;
+      }
+
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-void-item';
+      btn.textContent = item.isShift ? 'Void Shift' : 'Void';
+      btn.onclick = function() { self.voidByIndex(idx, btn); };
+
+      info.append(title, sub);
+      card.append(info, btn);
+      self.list.appendChild(card);
+    });
+    this.updateCount();
   }
 
   voidByIndex(idx, btnEl) {
-    const item = this.lastRows[idx];
+    var item = this.lastRows[idx];
     if (!item) return;
-    this.pendingVoid = { rowNums: [item.rowNum], btnEl };
-    document.getElementById('voidItemLabel').innerText = `Void "${item.itemName}"?`;
+    this.pendingVoid = { rowNums: item.rowNums, btnEl: btnEl };
+    var label = item.isShift ? ('entire shift ' + item.orNo) : ('"' + item.raw.itemName + '"');
+    document.getElementById('voidItemLabel').textContent = 'Void ' + label + '?';
     this.openVoidModal();
   }
+
 
   voidSelected() {
     const selected = Array.from(document.querySelectorAll('.item-ret-chk:checked')).map(c => Number(c.value));
