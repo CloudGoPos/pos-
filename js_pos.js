@@ -441,8 +441,9 @@ class PosApp {
     this.resetEntryBox();
     this.renderCart();
     this.fuelMgr.loadCatalog(this.catalogList);
-    if (meta && meta.todayCashTotal !== undefined) {
-      this.syncLiveCashFromServer(Number(meta.todayCashTotal || 0));
+    if (meta && (meta.currentDrawerCash !== undefined || meta.todayCashTotal !== undefined)) {
+      var drawerVal = meta.currentDrawerCash !== undefined ? meta.currentDrawerCash : meta.todayCashTotal;
+      this.syncLiveCashFromServer(Number(drawerVal || 0));
     }
   }
 
