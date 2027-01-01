@@ -391,9 +391,10 @@ class PosApp {
       this.fuelMgr.loadCatalog(this.catalogList);
     }
     this.auth.btn.innerText = "Unlock POS";
-    if (triggerAutoUnlock) {
+    if (triggerAutoUnlock || boot.isValidClient === false) {
       this.auth.setStoreValidity(boot.isValidClient);
     }
+
     const uBtn = document.getElementById('btnUtangHeader');
     if (uBtn) {
       uBtn.style.display = boot.enableOwnerGui ? 'inline-flex' : 'none';
