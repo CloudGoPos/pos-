@@ -2346,19 +2346,18 @@ var OwnerRemittanceWidget = {
 
 window.addEventListener('DOMContentLoaded', function() {
   var modals = document.querySelectorAll('.modal-overlay');
-  for (var i = 0; i < modals.length; i++) {
-    (function(m) {
-      var obs = new MutationObserver(function() {
-        if (m.style.display === 'flex' || m.style.display === 'block') {
-          if (m.querySelector('#ownerOverview, #ownSalesToday, #ownTotalSales, .owner-tabs')) {
-            OwnerRemittanceWidget.mount();
-          }
+  modals.forEach(function(m) {
+    var obs = new MutationObserver(function() {
+      if (m.style.display === 'flex' || m.style.display === 'block') {
+        if (m.querySelector('#ownerOverview, #ownSalesToday, #ownTotalSales, .owner-tabs')) {
+          OwnerRemittanceWidget.mount();
         }
-      });
-      obs.observe(m, { attributes: true, attributeFilter: ['style'] });
-    })(modals[i]);
-  }
+      }
+    });
+    obs.observe(m, { attributes: true, attributeFilter: ['style'] });
+  });
 });
+
 
 
   mount: function() {
