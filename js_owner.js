@@ -2211,4 +2211,149 @@ async saveRetailRestock() {
   }
 }
 
+var OwnerRemittanceWidget = {
+  summary: null,
+
+  getOwnerPin: function() {
+    if (typeof posApp !== 'undefined' && posApp.ownerMgr) {
+      return posApp.ownerMgr.ownerPin || posApp.ownerMgr.activePin || posApp.ownerMgr.pin || '';
+    }
+    return '';
+  },
+
+  mount: function() {
+    var modal = document.getElementById('ownerModal');
+    if (!modal) return;
+    var host = document.getElementById('ownerOverview') || modal.querySelector('.owner-body') || modal.firstElementChild;
+    if (!host) return;
+
+    var card = document.getElementById('ownerRemittanceCard');
+    if (!card) {
+      card = document.createElement('div');
+      card.id = 'ownerRemittanceCard';
+      card.style.cssText = 'background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:10px; padding:12px; margin:10px 0;';
+      host.insertBefore(card, host.firstChild);
+    }
+    this.load(card);
+  },
+
+  load: async function(card) {
+    var self = this;
+    card.innerText = 'Loading Cash Float & Remittance...';
+    try {
+      var res = await callApi('getCashFloatSummary', { clientId: posApp.clientId });
+      this.summary = res;
+      this.render(card);
+    } catch (e) {
+      card.innerText = 'Remittance Error: ' + e.message;
+    }
+  }
+
+      render: function(card) {
+    var self = this;
+    var s = this.summary;
+    card.innerHTML = '';
+
+    var title = document.createElement('div');
+    title.style.cssText = 'font-weight:bold; font-size:13px; color:#0f172a; margin-bottom:6px;';
+    title.innerText = '🏦 Cash Remittance & Carry-Over Float';
+
+    var info = document.createElement('div');
+    info.style.cssText = 'font-size:11px; color:#334155; line-height:1.5; margin-bottom:8px;';
+    info.innerText = 'Opening Float: ' + formatPeso(s.openingFloat) +
+      ' | + Cash Sales: ' + formatPeso(s.cashSalesToday) +
+      ' | - Expenses: ' + formatPeso(s.cashExpensesToday) +
+      ' | - Collected: ' + formatPeso(s.collectedToday);
+
+    var curBox = document.createElement('div');
+    curBox.style.cssText = 'font-size:13px; font-weight:bold; color:#059669; margin-bottom:8px;';
+    curBox.innerText = 'Total Cash in Drawer Now: ' + formatPeso(s.currentDrawerCash);
+
+    var inp = document.createElement('input');
+    inp.type = 'number';
+    inp.placeholder = 'Enter Cash Collected (₱)...';
+    inp.style.marginBottom = '6px';
+
+    var tomLine = document.createElement('div');
+    tomLine.style.cssText = 'font-size:12px; font-weight:bold; color:#0284c7; margin-bottom:8px;';
+    tomLine.innerText = '💵 Float Left for Tomorrow: ' + formatPeso(s.currentDrawerCash);
+
+    inp.oninput = function() {
+      var col = parseFloat(inp.value) || 0;
+      var left = Math.max(0, Math.round((s.currentDrawerCash - col) * 100) / 100);
+      tomLine.innerText = '💵 Float Left for Tomorrow: ' + formatPeso(left);
+    };
+
+    var row = document.createElement('div');
+    row.style.cssText = 'display:flex; gap:6px;';
+    var btnSave = document.createElement('button');
+    btnSave.type = 'button';
+    btnSave.className = 'btn-save';
+    btnSave.style.cssText = 'flex:1; padding:8px; font-size:12px;';
+    btnSave.innerText = '✓ Save Collection';
+    btnSave.onclick = function() { self.save(false, inp.value, btnSave, card); };
+
+    var btnInit = document.createElement('button');
+    btnInit.type = 'button';
+    btnInit.className = 'sukli-pill';
+    btnInit.style.cssText = 'padding:8px; font-size:11px;';
+    btnInit.innerText = 'Set Initial Float';
+    btnInit.onclick = function() { self.save(true, inp.value, btnInit, card); };
+
+    row.append(btnSave, btnInit);
+    card.append(title, info, curBox, inp, tomLine, row);
+  },
+  save: async function(isInitial, rawVal, btn, card) {
+    var amt = parseFloat(rawVal);
+    if (isNaN(amt)) {
+      posApp.showStatus('Enter a valid amount first.', '#fee2e2', '#b91c1c');
+      return;
+    }
+    var pin = this.getOwnerPin();
+    if (!pin) {
+      pin = await uiDialog.prompt({
+        icon: '🔐',
+        title: 'Owner PIN Required',
+        message: 'Enter Owner PIN to record cash collection:',
+        inputType: 'password',
+        inputMode: 'numeric',
+        placeholder: 'Owner PIN',
+        okText: 'Confirm'
+      });
+      if (!pin) return;
+    }
+
+    var origText = btn.innerText;
+    btn.disabled = true;
+    btn.innerText = 'Saving...';
+    try {
+      var msg = await callApi('recordCashRemittance', {
+        clientId: posApp.clientId,
+        ownerPin: pin,
+        isInitialSetup: isInitial,
+        collectedAmount: isInitial ? 0 : amt,
+        initialFloat: isInitial ? amt : 0
+      });
+      posApp.showStatus(msg, '#d1fae5', '#065f46');
+      await this.load(card);
+    } catch (e) {
+      btn.disabled = false;
+      btn.innerText = origText;
+      posApp.showStatus(e.message, '#fee2e2', '#b91c1c');
+    }
+  }
+};
+
+window.addEventListener('DOMContentLoaded', function() {
+  var modal = document.getElementById('ownerModal');
+  if (modal) {
+    var obs = new MutationObserver(function() {
+      if (modal.style.display !== 'none' && modal.style.display !== '') {
+        OwnerRemittanceWidget.mount();
+      }
+    });
+    obs.observe(modal, { attributes: true, attributeFilter: ['style'] });
+  }
+});
+
 
