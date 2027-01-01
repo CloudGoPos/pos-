@@ -864,3 +864,36 @@ window.addEventListener('online', function() {
   }, 4000);
 });
 
+var lastKnownPosDate = new Date().toLocaleDateString('en-CA');
+setInterval(async function() {
+  var nowDate = new Date().toLocaleDateString('en-CA');
+  if (nowDate !== lastKnownPosDate) {
+    lastKnownPosDate = nowDate;
+    if (typeof posApp !== 'undefined' && posApp.elDate) {
+      posApp.elDate.value = nowDate;
+      if (posApp.clientId && posApp.syncLiveCashFromServer) {
+        try {
+          var res = await callApi('getCashFloatSummary', { clientId: posApp.clientId });
+          posApp.syncLiveCashFromServer(Number(res.currentDrawerCash || 0));
+        } catch (e) {}
+      }
+    }
+  }
+}, 60000);
+
+window.addEventListener('DOMContentLoaded', function() {
+  var uModal = document.getElementById('cashierUtangModal');
+  if (!uModal) return;
+  var wasOpen = false;
+  var obs = new MutationObserver(async function() {
+    var isOpen = uModal.style.display === 'flex' || uModal.style.display === 'block';
+    if (wasOpen && !isOpen && typeof posApp !== 'undefined' && posApp.clientId && posApp.syncLiveCashFromServer) {
+      try {
+        var res = await callApi('getCashFloatSummary', { clientId: posApp.clientId });
+        posApp.syncLiveCashFromServer(Number(res.currentDrawerCash || 0));
+      } catch (e) {}
+    }
+    wasOpen = isOpen;
+  });
+  obs.observe(uModal, { attributes: true, attributeFilter: ['style'] });
+});
