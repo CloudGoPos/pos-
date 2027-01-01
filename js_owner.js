@@ -115,7 +115,7 @@ class ReturnManager {
       card.append(info, btn);
       self.list.appendChild(card);
     });
-    this.updateCount();
+    this.footer.style.display = 'none';
   }
 
   voidByIndex(idx, btnEl) {
