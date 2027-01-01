@@ -405,7 +405,8 @@ class PosApp {
   setTodayDate() {
     const now = new Date();
     now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-    this.elDate.value = now.toISOString().slice(0, 10);
+    //this.elDate.value = now.toISOString().slice(0, 10);
+     this.elDate.value = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
   }
 
   initNetworkIndicator() {
