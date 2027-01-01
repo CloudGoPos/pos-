@@ -2345,15 +2345,43 @@ var OwnerRemittanceWidget = {
 };
 
 window.addEventListener('DOMContentLoaded', function() {
-  var modal = document.getElementById('ownerModal');
-  if (modal) {
-    var obs = new MutationObserver(function() {
-      if (modal.style.display !== 'none' && modal.style.display !== '') {
-        OwnerRemittanceWidget.mount();
-      }
-    });
-    obs.observe(modal, { attributes: true, attributeFilter: ['style'] });
+  var modals = document.querySelectorAll('.modal-overlay');
+  for (var i = 0; i < modals.length; i++) {
+    (function(m) {
+      var obs = new MutationObserver(function() {
+        if (m.style.display === 'flex' || m.style.display === 'block') {
+          if (m.querySelector('#ownerOverview, #ownSalesToday, #ownTotalSales, .owner-tabs')) {
+            OwnerRemittanceWidget.mount();
+          }
+        }
+      });
+      obs.observe(m, { attributes: true, attributeFilter: ['style'] });
+    })(modals[i]);
   }
 });
+
+
+  mount: function() {
+    var host = document.getElementById('ownerOverview') ||
+               document.getElementById('ownerOverviewTab') ||
+               document.querySelector('#ownerDashModal .owner-body') ||
+               document.querySelector('#ownerDashboardModal .owner-body') ||
+               document.querySelector('.owner-overview');
+
+    if (!host) {
+      var kpi = document.getElementById('ownSalesToday') || document.getElementById('ownTotalSales');
+      if (kpi) host = kpi.closest('.owner-tab-content') || kpi.parentElement.parentElement;
+    }
+    if (!host) return;
+
+    var card = document.getElementById('ownerRemittanceCard');
+    if (!card) {
+      card = document.createElement('div');
+      card.id = 'ownerRemittanceCard';
+      card.style.cssText = 'background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:10px; padding:12px; margin:10px 0;';
+      host.insertBefore(card, host.firstChild);
+    }
+    this.load(card);
+  },
 
 
