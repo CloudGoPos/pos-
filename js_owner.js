@@ -2349,21 +2349,6 @@ var OwnerRemittanceWidget = {
   }
 };
 
-window.addEventListener('DOMContentLoaded', function() {
-  var modals = document.querySelectorAll('.modal-overlay');
-  modals.forEach(function(m) {
-    var obs = new MutationObserver(function() {
-      if (m.style.display === 'flex' || m.style.display === 'block') {
-        if (m.querySelector('#ownerOverview, #ownSalesToday, #ownTotalSales, .owner-tabs')) {
-          OwnerRemittanceWidget.mount();
-        }
-      }
-    });
-    obs.observe(m, { attributes: true, attributeFilter: ['style'] });
-  });
-});
-
-
 
   getOwnerPin: function() {
     if (typeof posApp !== 'undefined' && posApp.ownerMgr) {
