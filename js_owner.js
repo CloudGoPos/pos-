@@ -2246,10 +2246,14 @@ var OwnerRemittanceWidget = {
       var res = await callApi('getCashFloatSummary', { clientId: posApp.clientId });
       this.summary = res;
       this.render(card);
+      if (typeof posApp !== 'undefined' && posApp.syncLiveCashFromServer) {
+        posApp.syncLiveCashFromServer(Number(res.currentDrawerCash || 0));
+      }
     } catch (e) {
       card.innerText = 'Remittance Error: ' + e.message;
     }
   },
+
 
   render: function(card) {
     var self = this;
