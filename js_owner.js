@@ -507,57 +507,115 @@ class OwnerDashboardManager {
     if (mEl) mEl.style.display = sub === 'monthly' ? 'block' : 'none';
   }
 
-  renderTodayDashView(d) {
-    const el = document.getElementById('dashSubToday');
-    if (!el) return;
+ renderTodayDashView(d) {
+  var el = document.getElementById('dashSubToday');
+  if (!el) return;
+  el.textContent = '';
 
-    const todayExp = Number(d.todayExpenses || 0);
-    const todayCashExp = Number(d.todayCashExpenses || 0);
-    const trueNetToday = Math.round((Number(d.todayProfit || 0) - todayExp) * 100) / 100;
-    const expectedCashToday = Math.max(0, Math.round((Number(d.todayCash || 0) - todayCashExp) * 100) / 100);
-    const netColor = trueNetToday >= 0 ? '#059669' : '#dc2626';
+  var exp = Number(d.todayExpenses || 0);
+  var net = Math.round((Number(d.todayProfit || 0) - exp) * 100) / 100;
 
-    el.innerHTML = `
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <span>Today's Sales</span>
-          <strong>${formatPeso(d.todaySales || 0)}</strong>
-        </div>
-        <div class="kpi-card">
-          <span>Gross Profit</span>
-          <strong class="profit">${formatPeso(d.todayProfit || 0)}</strong>
-        </div>
-        <div class="kpi-card">
-          <span>Today's Expenses</span>
-          <strong style="color:#dc2626;">− ${formatPeso(todayExp)}</strong>
-        </div>
-        <div class="kpi-card" style="background:#f0fdf4; border-color:#86efac;">
-          <span style="color:#166534;">True Net Income</span>
-          <strong style="color:${netColor};">${formatPeso(trueNetToday)}</strong>
-        </div>
-      </div>
+  var grid = document.createElement('div');
+  grid.className = 'kpi-grid';
+  grid.style.gridTemplateColumns = '1fr 1fr';
+  this.addKpiCard(grid, "Today's Sales", formatPeso(d.todaySales || 0));
+  this.addKpiCard(grid, 'Gross Profit', formatPeso(d.todayProfit || 0), '#059669');
+  this.addKpiCard(grid, "Today's Expenses", '- ' + formatPeso(exp), '#dc2626');
+  this.addKpiCard(grid, 'True Net Income', formatPeso(net), net >= 0 ? '#059669' : '#dc2626');
+  el.appendChild(grid);
 
-      <div style="background:#0f172a; color:#fff; border-radius:10px; padding:12px; margin-bottom:12px;">
-        <div style="font-size:10px; color:#94a3b8; text-transform:uppercase;">💵 Expected Cash in Drawer (Today)</div>
-        <strong style="font-size:18px; color:#34d399; display:block; margin-top:2px;">${formatPeso(expectedCashToday)}</strong>
-        <div style="font-size:11px; color:#cbd5e1; margin-top:4px;">
-          Cash Sales: ${formatPeso(d.todayCash || 0)} ${todayCashExp > 0 ? `− Cash Expenses: ${formatPeso(todayCashExp)}` : ''}
-        </div>
-      </div>
+  var remitSlot = document.createElement('div');
+  remitSlot.id = 'remitSlot';
+  el.appendChild(remitSlot);
 
-      <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; font-size:12px;">
-        <div style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase; margin-bottom:6px;">Payment Breakdown (Today)</div>
-        <div class="ret-item"><span>💵 Cash Sales</span><strong>${formatPeso(d.todayCash || 0)}</strong></div>
-        <div class="ret-item"><span>📱 GCash / Bank</span><strong>${formatPeso(d.todayDigital || 0)}</strong></div>
-        <div class="ret-item"><span>📒 Utang (Credit)</span><strong style="color:#dc2626;">${formatPeso(d.todayUtang || 0)}</strong></div>
-      </div>
-    `;
+  var payBox = document.createElement('div');
+  payBox.className = 'kpi-card';
+  payBox.style.textAlign = 'left';
+  this.addPayRow(payBox, 'Cash Sales', formatPeso(d.todayCash || 0));
+  this.addPayRow(payBox, 'GCash / Bank', formatPeso(d.todayDigital || 0));
+  this.addPayRow(payBox, 'Utang (Credit)', formatPeso(d.todayUtang || 0), '#dc2626');
+  el.appendChild(payBox);
 
-      if (typeof OwnerRemittanceWidget !== 'undefined') {
-      OwnerRemittanceWidget.mount();
+  if (typeof OwnerRemittanceWidget !== 'undefined') OwnerRemittanceWidget.mount();
+}
+
+addKpiCard(parent, title, amount, color) {
+  var card = document.createElement('div');
+  card.className = 'kpi-card';
+  var lbl = document.createElement('span');
+  lbl.textContent = title;
+  var val = document.createElement('strong');
+  val.textContent = amount;
+  if (color) val.style.color = color;
+  card.append(lbl, val);
+  parent.appendChild(card);
+}
+
+addPayRow(parent, label, val, color) {
+  var row = document.createElement('div');
+  row.className = 'ret-item';
+  var l = document.createElement('span');
+  l.textContent = label;
+  var r = document.createElement('strong');
+  r.textContent = val;
+  if (color) r.style.color = color;
+  row.append(l, r);
+  parent.appendChild(row);
+}
+
+  mount: function() {
+    var host = document.getElementById('remitSlot') || document.getElementById('dashSubToday');
+    if (!host) return;
+    var card = document.getElementById('ownerRemittanceCard');
+    if (!card) {
+      card = document.createElement('div');
+      card.id = 'ownerRemittanceCard';
+      card.className = 'kpi-card';
+      card.style.textAlign = 'left';
+      card.style.marginBottom = '12px';
+      host.appendChild(card);
     }
+    this.load(card);
+  },
 
-  }
+
+  render: function(card) {
+    var self = this;
+    var d = this.summary;
+    card.textContent = '';
+
+    var big = document.createElement('strong');
+    big.style.fontSize = '18px';
+    big.style.color = '#059669';
+    big.textContent = '💵 Cash in Drawer: ' + formatPeso(d.currentDrawerCash);
+
+    var meta = document.createElement('div');
+    meta.style.fontSize = '11px';
+    meta.textContent = 'Float: ' + formatPeso(d.openingFloat) + ' | +Sales: ' + formatPeso(d.cashSalesToday) + ' | -Exp: ' + formatPeso(d.cashExpensesToday) + ' | -Col: ' + formatPeso(d.collectedToday);
+
+    var amtBox = document.createElement('input');
+    amtBox.type = 'number';
+    amtBox.placeholder = 'Cash Collected (₱)...';
+
+    var leftLbl = document.createElement('div');
+    leftLbl.style.fontSize = '12px';
+    leftLbl.style.fontWeight = 'bold';
+    leftLbl.textContent = 'Tomorrow Float: ' + formatPeso(d.currentDrawerCash);
+
+    amtBox.oninput = function() {
+      var val = parseFloat(amtBox.value) || 0;
+      leftLbl.textContent = 'Tomorrow Float: ' + formatPeso(Math.max(0, Math.round((d.currentDrawerCash - val) * 100) / 100));
+    };
+
+    var goBtn = document.createElement('button');
+    goBtn.type = 'button';
+    goBtn.className = 'btn-save';
+    goBtn.textContent = '✓ Collect Cash';
+    goBtn.onclick = function() { self.save(false, amtBox.value, goBtn, card); };
+
+    card.append(big, meta, amtBox, leftLbl, goBtn);
+  },
+
   renderMonthlyShellView(d) {
     const el = document.getElementById('dashSubMonthly');
     if (!el) return;
