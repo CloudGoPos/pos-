@@ -170,6 +170,11 @@ class ReturnManager {
       this.closeVoidModal();
       this.close();
       this.app.showStatus(msg, "#d1fae5", "#065f46");
+      if (this.app.syncLiveCashFromServer) {
+      var fRes = await callApi('getCashFloatSummary', { clientId: this.app.clientId });
+      this.app.syncLiveCashFromServer(Number(fRes.currentDrawerCash || 0));
+      }
+
     } catch (err) {
       confirmBtn.disabled = false;
       confirmBtn.innerText = "Delete";
