@@ -2330,13 +2330,82 @@ var OwnerRemittanceWidget = {
       leftLbl.textContent = 'Tomorrow Float: ' + formatPeso(Math.max(0, Math.round((d.currentDrawerCash - val) * 100) / 100));
     };
 
+      var btnRow = document.createElement('div');
+    btnRow.style.display = 'flex';
+    btnRow.style.alignItems = 'center';
+    btnRow.style.gap = '6px';
+    btnRow.style.marginTop = '8px';
+
     var goBtn = document.createElement('button');
     goBtn.type = 'button';
-    goBtn.className = 'btn-save';
+    goBtn.style.background = '#059669';
+    goBtn.style.color = '#ffffff';
+    goBtn.style.border = 'none';
+    goBtn.style.borderRadius = '8px';
+    goBtn.style.padding = '6px 12px';
+    goBtn.style.fontSize = '11px';
+    goBtn.style.fontWeight = '600';
+    goBtn.style.cursor = 'pointer';
     goBtn.textContent = '✓ Collect Cash';
     goBtn.onclick = function() { self.save(false, amtBox.value, goBtn, card); };
 
-    card.append(big, meta, amtBox, leftLbl, goBtn);
+    var initBtn = document.createElement('button');
+    initBtn.type = 'button';
+    initBtn.style.background = '#f1f5f9';
+    initBtn.style.color = '#334155';
+    initBtn.style.border = '1px solid #cbd5e1';
+    initBtn.style.borderRadius = '8px';
+    initBtn.style.padding = '6px 10px';
+    initBtn.style.fontSize = '11px';
+    initBtn.style.fontWeight = '600';
+    initBtn.style.cursor = 'pointer';
+    initBtn.textContent = 'Set Float';
+    initBtn.onclick = function() { self.save(true, amtBox.value, initBtn, card); };
+
+    btnRow.append(goBtn, initBtn);
+    card.append(big, meta, amtBox, leftLbl, btnRow);
+
+        var histList = d.recentCollections || [];
+    if (histList.length > 0) {
+      var histBtn = document.createElement('button');
+      histBtn.type = 'button';
+      histBtn.style.marginLeft = 'auto';
+      histBtn.style.background = 'transparent';
+      histBtn.style.color = '#0284c7';
+      histBtn.style.border = 'none';
+      histBtn.style.fontSize = '11px';
+      histBtn.style.fontWeight = '600';
+      histBtn.style.cursor = 'pointer';
+      histBtn.textContent = '📜 History (' + histList.length + ') ▾';
+      btnRow.appendChild(histBtn);
+
+      var histWrap = document.createElement('div');
+      histWrap.style.display = 'none';
+      histWrap.style.marginTop = '8px';
+      histWrap.style.paddingTop = '6px';
+      histWrap.style.borderTop = '1px dashed #cbd5e1';
+      histWrap.style.fontSize = '11px';
+      histWrap.style.color = '#475569';
+
+      histList.forEach(function(item) {
+        var row = document.createElement('div');
+        row.style.display = 'flex';
+        row.style.justifyContent = 'space-between';
+        row.style.padding = '2px 0';
+        row.textContent = item.date + ' • Collected: ' + formatPeso(item.collected) + ' (Left: ' + formatPeso(item.floatLeft) + ')';
+        histWrap.appendChild(row);
+      });
+
+      histBtn.onclick = function() {
+        var isHidden = histWrap.style.display === 'none';
+        histWrap.style.display = isHidden ? 'block' : 'none';
+        histBtn.textContent = '📜 History (' + histList.length + ') ' + (isHidden ? '▴' : '▾');
+      };
+
+      card.appendChild(histWrap);
+    }
+
+
   },
 
   save: async function(isInitial, rawVal, btn, card) {
