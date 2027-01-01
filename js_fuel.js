@@ -739,37 +739,60 @@ async deleteShiftDraft(idx) {
       sumEl.appendChild(gBox);
     });
 
-    var detEl = document.getElementById('pumpDailyClosingDetails');
-    if (detEl && boxEl) {
-      detEl.innerHTML = '';
-      var grossTotal = 0;
-      var nonCashTotal = 0;
+  
+       var box = document.getElementById('pumpDailyClosingDetails');
+    if (box && boxEl) {
+      box.innerHTML = '';
+      var grossSum = 0;
+      var creditSum = 0;
 
-      Object.keys(gradeTotals).forEach(function(gr) {
-        var outL = gradeTotals[gr];
-        var nonCashPeso = Number(self.nonCashPesoByGrade[gr] || 0);
-        var prod = self.fuelItems.find(function(p) {
-          return p.name.toLowerCase() === gr.toLowerCase();
+      Object.keys(gradeTotals).forEach(function(fuelName) {
+        var litersSold = gradeTotals[fuelName];
+        var nonCashVal = 0;
+        Object.keys(self.nonCashPesoByGrade || {}).forEach(function(ncKey) {
+          if (ncKey.toLowerCase() === fuelName.toLowerCase()) {
+            nonCashVal += Number(self.nonCashPesoByGrade[ncKey] || 0);
+          }
         });
-        var price = prod ? prod.price : 0;
-        var gPeso = Math.round((outL * price) * 100) / 100;
-        grossTotal += gPeso;
-        nonCashTotal += nonCashPeso;
 
-        var row = document.createElement('div');
-        row.innerText = gr + ': ' + outL.toFixed(2) + ' L (' + formatPeso(gPeso) + ')';
-        detEl.appendChild(row);
+        var itemObj = self.fuelItems.find(function(x) {
+          return x.name.toLowerCase() === fuelName.toLowerCase();
+        });
+        var rate = itemObj ? itemObj.price : 0;
+        var pesoVal = Math.round((litersSold * rate) * 100) / 100;
+        grossSum += pesoVal;
+        creditSum += nonCashVal;
+
+        var itemLine = document.createElement('div');
+        itemLine.innerText = fuelName + ': ' + litersSold.toFixed(2) + ' L (' + formatPeso(pesoVal) + ')';
+        box.appendChild(itemLine);
       });
 
-      var netCash = Math.max(0, Math.round((grossTotal - nonCashTotal) * 100) / 100);
-      var cashLine = document.createElement('div');
-      cashLine.style.cssText = 'margin-top:6px; padding-top:6px; border-top:1px solid #a7f3d0; font-weight:bold; color:#065f46;';
-      cashLine.innerText = 'Expected Cash Remittance: ' + formatPeso(netCash);
-      detEl.appendChild(cashLine);
+      var wrap = document.createElement('div');
+      wrap.style.cssText = 'margin-top:6px; padding-top:6px; border-top:1px solid #a7f3d0; font-size:12px;';
 
+      var grossLine = document.createElement('div');
+      grossLine.innerText = 'Total Meter Gross: ' + formatPeso(grossSum);
+      wrap.appendChild(grossLine);
+
+      if (Math.sign(creditSum) === 1) {
+        var dedLine = document.createElement('div');
+        dedLine.style.color = '#dc2626';
+        dedLine.innerText = 'Less Utang / GCash / Bank: -' + formatPeso(creditSum);
+        wrap.appendChild(dedLine);
+      }
+
+      var remCash = Math.max(0, Math.round((grossSum - creditSum) * 100) / 100);
+      var finalLine = document.createElement('div');
+      finalLine.style.cssText = 'font-weight:bold; color:#065f46; margin-top:3px;';
+      finalLine.innerText = 'Expected Cash Remittance: ' + formatPeso(remCash);
+      wrap.appendChild(finalLine);
+
+      box.appendChild(wrap);
       boxEl.style.display = 'block';
     }
     if (btnEl) btnEl.style.display = 'none';
+
   }
 
 
