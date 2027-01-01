@@ -2271,19 +2271,21 @@ var OwnerRemittanceWidget = {
     return '';
   },
 
-  mount: function() {
-    var host = document.getElementById('dashSubToday') || document.getElementById('ownerTabOverview');
+    mount: function() {
+    var host = document.getElementById('remitSlot') || document.getElementById('dashSubToday');
     if (!host) return;
-
     var card = document.getElementById('ownerRemittanceCard');
     if (!card) {
       card = document.createElement('div');
       card.id = 'ownerRemittanceCard';
-      card.style.cssText = 'background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:10px; padding:12px; margin-bottom:12px;';
-      host.insertBefore(card, host.firstChild);
+      card.className = 'kpi-card';
+      card.style.textAlign = 'left';
+      card.style.marginBottom = '12px';
+      host.appendChild(card);
     }
     this.load(card);
   },
+
 
   load: async function(card) {
     card.innerText = 'Loading Cash Float & Remittance...';
@@ -2412,22 +2414,6 @@ var OwnerRemittanceWidget = {
       posApp.showStatus(e.message, '#fee2e2', '#b91c1c');
     }
   }
-
-    mount: function() {
-    var host = document.getElementById('remitSlot') || document.getElementById('dashSubToday');
-    if (!host) return;
-    var card = document.getElementById('ownerRemittanceCard');
-    if (!card) {
-      card = document.createElement('div');
-      card.id = 'ownerRemittanceCard';
-      card.className = 'kpi-card';
-      card.style.textAlign = 'left';
-      card.style.marginBottom = '12px';
-      host.appendChild(card);
-    }
-    this.load(card);
-  },
-
 
   render: function(card) {
     var self = this;
