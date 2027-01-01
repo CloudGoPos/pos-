@@ -563,58 +563,7 @@ addPayRow(parent, label, val, color) {
   parent.appendChild(row);
 }
 
-  mount: function() {
-    var host = document.getElementById('remitSlot') || document.getElementById('dashSubToday');
-    if (!host) return;
-    var card = document.getElementById('ownerRemittanceCard');
-    if (!card) {
-      card = document.createElement('div');
-      card.id = 'ownerRemittanceCard';
-      card.className = 'kpi-card';
-      card.style.textAlign = 'left';
-      card.style.marginBottom = '12px';
-      host.appendChild(card);
-    }
-    this.load(card);
-  },
 
-
-  render: function(card) {
-    var self = this;
-    var d = this.summary;
-    card.textContent = '';
-
-    var big = document.createElement('strong');
-    big.style.fontSize = '18px';
-    big.style.color = '#059669';
-    big.textContent = '💵 Cash in Drawer: ' + formatPeso(d.currentDrawerCash);
-
-    var meta = document.createElement('div');
-    meta.style.fontSize = '11px';
-    meta.textContent = 'Float: ' + formatPeso(d.openingFloat) + ' | +Sales: ' + formatPeso(d.cashSalesToday) + ' | -Exp: ' + formatPeso(d.cashExpensesToday) + ' | -Col: ' + formatPeso(d.collectedToday);
-
-    var amtBox = document.createElement('input');
-    amtBox.type = 'number';
-    amtBox.placeholder = 'Cash Collected (₱)...';
-
-    var leftLbl = document.createElement('div');
-    leftLbl.style.fontSize = '12px';
-    leftLbl.style.fontWeight = 'bold';
-    leftLbl.textContent = 'Tomorrow Float: ' + formatPeso(d.currentDrawerCash);
-
-    amtBox.oninput = function() {
-      var val = parseFloat(amtBox.value) || 0;
-      leftLbl.textContent = 'Tomorrow Float: ' + formatPeso(Math.max(0, Math.round((d.currentDrawerCash - val) * 100) / 100));
-    };
-
-    var goBtn = document.createElement('button');
-    goBtn.type = 'button';
-    goBtn.className = 'btn-save';
-    goBtn.textContent = '✓ Collect Cash';
-    goBtn.onclick = function() { self.save(false, amtBox.value, goBtn, card); };
-
-    card.append(big, meta, amtBox, leftLbl, goBtn);
-  },
 
   renderMonthlyShellView(d) {
     const el = document.getElementById('dashSubMonthly');
@@ -2463,6 +2412,59 @@ var OwnerRemittanceWidget = {
       posApp.showStatus(e.message, '#fee2e2', '#b91c1c');
     }
   }
+
+    mount: function() {
+    var host = document.getElementById('remitSlot') || document.getElementById('dashSubToday');
+    if (!host) return;
+    var card = document.getElementById('ownerRemittanceCard');
+    if (!card) {
+      card = document.createElement('div');
+      card.id = 'ownerRemittanceCard';
+      card.className = 'kpi-card';
+      card.style.textAlign = 'left';
+      card.style.marginBottom = '12px';
+      host.appendChild(card);
+    }
+    this.load(card);
+  },
+
+
+  render: function(card) {
+    var self = this;
+    var d = this.summary;
+    card.textContent = '';
+
+    var big = document.createElement('strong');
+    big.style.fontSize = '18px';
+    big.style.color = '#059669';
+    big.textContent = '💵 Cash in Drawer: ' + formatPeso(d.currentDrawerCash);
+
+    var meta = document.createElement('div');
+    meta.style.fontSize = '11px';
+    meta.textContent = 'Float: ' + formatPeso(d.openingFloat) + ' | +Sales: ' + formatPeso(d.cashSalesToday) + ' | -Exp: ' + formatPeso(d.cashExpensesToday) + ' | -Col: ' + formatPeso(d.collectedToday);
+
+    var amtBox = document.createElement('input');
+    amtBox.type = 'number';
+    amtBox.placeholder = 'Cash Collected (₱)...';
+
+    var leftLbl = document.createElement('div');
+    leftLbl.style.fontSize = '12px';
+    leftLbl.style.fontWeight = 'bold';
+    leftLbl.textContent = 'Tomorrow Float: ' + formatPeso(d.currentDrawerCash);
+
+    amtBox.oninput = function() {
+      var val = parseFloat(amtBox.value) || 0;
+      leftLbl.textContent = 'Tomorrow Float: ' + formatPeso(Math.max(0, Math.round((d.currentDrawerCash - val) * 100) / 100));
+    };
+
+    var goBtn = document.createElement('button');
+    goBtn.type = 'button';
+    goBtn.className = 'btn-save';
+    goBtn.textContent = '✓ Collect Cash';
+    goBtn.onclick = function() { self.save(false, amtBox.value, goBtn, card); };
+
+    card.append(big, meta, amtBox, leftLbl, goBtn);
+  },
 };
 
 
