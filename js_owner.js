@@ -2221,29 +2221,26 @@ var OwnerRemittanceWidget = {
 
   getOwnerPin: function() {
     if (typeof posApp !== 'undefined' && posApp.ownerMgr) {
-      return posApp.ownerMgr.ownerPin || posApp.ownerMgr.activePin || posApp.ownerMgr.pin || '';
+      return posApp.ownerMgr.activeOwnerPin || '';
     }
     return '';
   },
 
   mount: function() {
-    var modal = document.getElementById('ownerModal');
-    if (!modal) return;
-    var host = document.getElementById('ownerOverview') || modal.querySelector('.owner-body') || modal.firstElementChild;
+    var host = document.getElementById('dashSubToday') || document.getElementById('ownerTabOverview');
     if (!host) return;
 
     var card = document.getElementById('ownerRemittanceCard');
     if (!card) {
       card = document.createElement('div');
       card.id = 'ownerRemittanceCard';
-      card.style.cssText = 'background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:10px; padding:12px; margin:10px 0;';
+      card.style.cssText = 'background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:10px; padding:12px; margin-bottom:12px;';
       host.insertBefore(card, host.firstChild);
     }
     this.load(card);
   },
 
   load: async function(card) {
-    var self = this;
     card.innerText = 'Loading Cash Float & Remittance...';
     try {
       var res = await callApi('getCashFloatSummary', { clientId: posApp.clientId });
@@ -2254,7 +2251,7 @@ var OwnerRemittanceWidget = {
     }
   },
 
-    render: function(card) {
+  render: function(card) {
     var self = this;
     var s = this.summary;
     card.innerHTML = '';
@@ -2308,6 +2305,7 @@ var OwnerRemittanceWidget = {
     row.append(btnSave, btnInit);
     card.append(title, info, curBox, inp, tomLine, row);
   },
+
   save: async function(isInitial, rawVal, btn, card) {
     var amt = parseFloat(rawVal);
     if (isNaN(amt)) {
@@ -2348,27 +2346,5 @@ var OwnerRemittanceWidget = {
     }
   }
 };
-
-
-  getOwnerPin: function() {
-    if (typeof posApp !== 'undefined' && posApp.ownerMgr) {
-      return posApp.ownerMgr.activeOwnerPin || '';
-    }
-    return '';
-  },
-
-  mount: function() {
-    var host = document.getElementById('dashSubToday') || document.getElementById('ownerTabOverview');
-    if (!host) return;
-
-    var card = document.getElementById('ownerRemittanceCard');
-    if (!card) {
-      card = document.createElement('div');
-      card.id = 'ownerRemittanceCard';
-      card.style.cssText = 'background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:10px; padding:12px; margin-bottom:12px;';
-      host.insertBefore(card, host.firstChild);
-    }
-    this.load(card);
-  },
 
 
