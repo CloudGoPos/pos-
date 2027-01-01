@@ -2304,75 +2304,39 @@ var OwnerRemittanceWidget = {
 
   render: function(card) {
     var self = this;
-    var s = this.summary;
-    card.innerHTML = '';
+    var d = this.summary;
+    card.textContent = '';
 
-    var title = document.createElement('div');
-    title.style.cssText = 'font-weight:bold; font-size:13px; color:#0f172a; margin-bottom:6px;';
-    title.innerText = '🏦 Cash Remittance & Carry-Over Float';
+    var big = document.createElement('strong');
+    big.style.fontSize = '18px';
+    big.style.color = '#059669';
+    big.textContent = '💵 Cash in Drawer: ' + formatPeso(d.currentDrawerCash);
 
-    var info = document.createElement('div');
-    info.style.cssText = 'font-size:11px; color:#334155; line-height:1.5; margin-bottom:8px;';
-    info.innerText = 'Opening Float: ' + formatPeso(s.openingFloat) +
-      ' | + Cash Sales: ' + formatPeso(s.cashSalesToday) +
-      ' | - Expenses: ' + formatPeso(s.cashExpensesToday) +
-      ' | - Collected: ' + formatPeso(s.collectedToday);
+    var meta = document.createElement('div');
+    meta.style.fontSize = '11px';
+    meta.textContent = 'Float: ' + formatPeso(d.openingFloat) + ' | +Sales: ' + formatPeso(d.cashSalesToday) + ' | -Exp: ' + formatPeso(d.cashExpensesToday) + ' | -Col: ' + formatPeso(d.collectedToday);
 
-    var curBox = document.createElement('div');
-    curBox.style.cssText = 'font-size:13px; font-weight:bold; color:#059669; margin-bottom:8px;';
-    curBox.innerText = 'Total Cash in Drawer Now: ' + formatPeso(s.currentDrawerCash);
+    var amtBox = document.createElement('input');
+    amtBox.type = 'number';
+    amtBox.placeholder = 'Cash Collected (₱)...';
 
-    var inp = document.createElement('input');
-    inp.type = 'number';
-    inp.placeholder = 'Enter Cash Collected (₱)...';
-    inp.style.marginBottom = '6px';
+    var leftLbl = document.createElement('div');
+    leftLbl.style.fontSize = '12px';
+    leftLbl.style.fontWeight = 'bold';
+    leftLbl.textContent = 'Tomorrow Float: ' + formatPeso(d.currentDrawerCash);
 
-    var tomLine = document.createElement('div');
-    tomLine.style.cssText = 'font-size:12px; font-weight:bold; color:#0284c7; margin-bottom:8px;';
-    tomLine.innerText = '💵 Float Left for Tomorrow: ' + formatPeso(s.currentDrawerCash);
-
-    inp.oninput = function() {
-      var col = parseFloat(inp.value) || 0;
-      var left = Math.max(0, Math.round((s.currentDrawerCash - col) * 100) / 100);
-      tomLine.innerText = '💵 Float Left for Tomorrow: ' + formatPeso(left);
+    amtBox.oninput = function() {
+      var val = parseFloat(amtBox.value) || 0;
+      leftLbl.textContent = 'Tomorrow Float: ' + formatPeso(Math.max(0, Math.round((d.currentDrawerCash - val) * 100) / 100));
     };
 
-    var row = document.createElement('div');
-    row.style.cssText = 'display:flex; gap:6px;';
-    var btnSave = document.createElement('button');
-    btnSave.type = 'button';
-    btnSave.className = 'btn-save';
-    btnSave.style.cssText = 'flex:1; padding:8px; font-size:12px;';
-    btnSave.innerText = '✓ Save Collection';
-    btnSave.onclick = function() { self.save(false, inp.value, btnSave, card); };
+    var goBtn = document.createElement('button');
+    goBtn.type = 'button';
+    goBtn.className = 'btn-save';
+    goBtn.textContent = '✓ Collect Cash';
+    goBtn.onclick = function() { self.save(false, amtBox.value, goBtn, card); };
 
-    var btnInit = document.createElement('button');
-    btnInit.type = 'button';
-    btnInit.className = 'sukli-pill';
-    btnInit.style.cssText = 'padding:8px; font-size:11px;';
-    btnInit.innerText = 'Set Initial Float';
-    btnInit.onclick = function() { self.save(true, inp.value, btnInit, card); };
-
-     row.append(btnSave, btnInit);
-    card.append(title, info, curBox, inp, tomLine, row);
-
-    if (s.recentCollections && s.recentCollections.length > 0) {
-      var histBox = document.createElement('div');
-      histBox.style.cssText = 'margin-top:10px; padding-top:8px; border-top:1px dashed #cbd5e1; font-size:11px; color:#475569;';
-      var hTitle = document.createElement('div');
-      hTitle.style.cssText = 'font-weight:bold; color:#0f172a; margin-bottom:4px;';
-      hTitle.innerText = '📜 Recent Collections (Last 5):';
-      histBox.appendChild(hTitle);
-
-      s.recentCollections.forEach(function(item) {
-        var line = document.createElement('div');
-        line.style.cssText = 'display:flex; justify-content:space-between; padding:2px 0;';
-        line.innerText = item.date + ' • Collected: ' + formatPeso(item.collected) + ' (Left: ' + formatPeso(item.floatLeft) + ')';
-        histBox.appendChild(line);
-      });
-      card.appendChild(histBox);
-    }
-
+    card.append(big, meta, amtBox, leftLbl, goBtn);
   },
 
   save: async function(isInitial, rawVal, btn, card) {
@@ -2415,42 +2379,7 @@ var OwnerRemittanceWidget = {
     }
   }
 
-  render: function(card) {
-    var self = this;
-    var d = this.summary;
-    card.textContent = '';
 
-    var big = document.createElement('strong');
-    big.style.fontSize = '18px';
-    big.style.color = '#059669';
-    big.textContent = '💵 Cash in Drawer: ' + formatPeso(d.currentDrawerCash);
-
-    var meta = document.createElement('div');
-    meta.style.fontSize = '11px';
-    meta.textContent = 'Float: ' + formatPeso(d.openingFloat) + ' | +Sales: ' + formatPeso(d.cashSalesToday) + ' | -Exp: ' + formatPeso(d.cashExpensesToday) + ' | -Col: ' + formatPeso(d.collectedToday);
-
-    var amtBox = document.createElement('input');
-    amtBox.type = 'number';
-    amtBox.placeholder = 'Cash Collected (₱)...';
-
-    var leftLbl = document.createElement('div');
-    leftLbl.style.fontSize = '12px';
-    leftLbl.style.fontWeight = 'bold';
-    leftLbl.textContent = 'Tomorrow Float: ' + formatPeso(d.currentDrawerCash);
-
-    amtBox.oninput = function() {
-      var val = parseFloat(amtBox.value) || 0;
-      leftLbl.textContent = 'Tomorrow Float: ' + formatPeso(Math.max(0, Math.round((d.currentDrawerCash - val) * 100) / 100));
-    };
-
-    var goBtn = document.createElement('button');
-    goBtn.type = 'button';
-    goBtn.className = 'btn-save';
-    goBtn.textContent = '✓ Collect Cash';
-    goBtn.onclick = function() { self.save(false, amtBox.value, goBtn, card); };
-
-    card.append(big, meta, amtBox, leftLbl, goBtn);
-  },
 };
 
 
