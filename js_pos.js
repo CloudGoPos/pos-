@@ -713,6 +713,7 @@ class PosApp {
       this.elCartContainer.innerHTML = '<div class="cart-empty">Cart is empty. Search and add an item above.</div>';
       this.elGrandTotal.innerText = '₱0.00';
       this.updateSubmitState();
+      this.renderDiscountBar();
       return;
     }
 
@@ -734,10 +735,105 @@ class PosApp {
       `;
     }).join('');
 
-    this.elGrandTotal.innerText = formatPeso(grandTotal);
+    this.elGrandTotal.innerText = formatPeso(this.getCartTotal());
+    this.renderDiscountBar();
     this.updateSubmitState();
+
   }
 
+  renderDiscountBar() {
+    var slot = document.getElementById('posDiscountSlot');
+    if (!slot && this.elCartContainer && this.elCartContainer.parentElement) {
+      slot = document.createElement('div');
+      slot.id = 'posDiscountSlot';
+      slot.style.marginTop = '8px';
+      this.elCartContainer.parentElement.insertBefore(slot, this.elCartContainer.nextSibling);
+    }
+    if (!slot) return;
+    slot.textContent = '';
+    if (this.cart.length === 0) return;
+
+    var self = this;
+    var row = document.createElement('div');
+    row.style.display = 'flex';
+    row.style.justifyContent = 'space-between';
+    row.style.alignItems = 'center';
+
+    if (this.discount && this.discount.amount > 0) {
+      var lbl = document.createElement('span');
+      lbl.style.fontSize = '12px';
+      lbl.style.fontWeight = 'bold';
+      lbl.style.color = '#059669';
+      lbl.textContent = '🏷️ ' + this.discount.label + ': -' + formatPeso(this.discount.amount);
+
+      var rmBtn = document.createElement('button');
+      rmBtn.type = 'button';
+      rmBtn.className = 'cart-del';
+      rmBtn.textContent = '✕';
+      rmBtn.onclick = function() {
+        self.discount = null;
+        self.renderCart();
+      };
+      row.append(lbl, rmBtn);
+    } else {
+      var addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'sukli-pill';
+      addBtn.style.fontSize = '11px';
+      addBtn.textContent = '🏷️ + Add Discount';
+      addBtn.onclick = function() { self.promptCartDiscount(); };
+      row.appendChild(addBtn);
+    }
+    slot.appendChild(row);
+  }
+
+    async promptCartDiscount() {
+    var sub = this.getSubtotal();
+    if (sub <= 0) return;
+
+    var raw = await uiDialog.prompt({
+      icon: '🏷️',
+      title: 'Apply Cart Discount',
+      message: 'Enter amount (e.g. 50) or percentage (e.g. 10% or 20%):',
+      inputType: 'text',
+      placeholder: '50 or 10%',
+      okText: 'Next'
+    });
+    if (!raw) return;
+
+    var clean = String(raw).trim();
+    var isPct = clean.endsWith('%');
+    var num = parseFloat(clean.replace('%', ''));
+    if (isNaN(num) || Math.sign(num) !== 1) {
+      this.showStatus('Invalid discount value.', '#fee2e2', '#b91c1c');
+      return;
+    }
+    if (isPct && num > 100) num = 100;
+
+    var pin = await uiDialog.prompt({
+      icon: '🔐',
+      title: 'Owner PIN Required',
+      message: 'Enter Owner PIN to authorize ' + (isPct ? num + '%' : formatPeso(num)) + ' discount:',
+      inputType: 'password',
+      inputMode: 'numeric',
+      placeholder: 'Owner PIN',
+      okText: 'Apply Discount'
+    });
+    if (!pin) return;
+
+    this.discount = {
+      type: isPct ? 'percent' : 'fixed',
+      value: num,
+      label: isPct ? ('Discount (' + num + '%)') : 'Discount',
+      amount: 0,
+      ownerPin: String(pin).trim()
+    };
+    this.renderCart();
+    this.showStatus('🏷️ Discount applied!', '#d1fae5', '#065f46');
+  }
+
+
+  
   async submit() {
     if (this.cart.length === 0) return;
     if (!this.elDate.value) {
@@ -757,6 +853,20 @@ class PosApp {
     const paid = (isCash && !isNaN(rawPaid) && rawPaid !== 0) ? rawPaid : total;
     const change = isCash ? Math.max(0, Math.round((paid - total) * 100) / 100) : 0;
 
+    const finalItems = [...this.cart];
+    if (this.discount && Math.sign(this.discount.amount) === 1) {
+      finalItems.push({
+        name: this.discount.label,
+        category: 'Discount',
+        qty: 1,
+        unit: 'disc',
+        cost: 0,
+        price: -Math.abs(this.discount.amount),
+        ownerPin: this.discount.ownerPin || ''
+      });
+    }
+
+
     const txData = {
       clientId: this.clientId,
       pin: this.auth.activePin,
@@ -764,7 +874,8 @@ class PosApp {
       date: this.elDate.value,
       paymentType: this.elPayment.value,
       remarks: this.elRemarks.value.trim(),
-      items: [...this.cart],
+      items: finalItems,
+      discountOwnerPin: this.discount ? (this.discount.ownerPin || '') : '',
       grandTotal: total,
       cashTendered: paid,
       changeAmount: change
