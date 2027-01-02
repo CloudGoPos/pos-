@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CloudGo POS</title>
+  <link rel="dns-prefetch" href="https://google.com">
+  <link rel="preconnect" href="https://google.com" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Floating Toast Notification -->
+  <div id="statusMsg" class="msg"></div>
+
+  <!-- Main Cashier POS Card -->
+  <div class="card">
+    <div class="header">
+      <div class="header-top">
+        <div>
+          <h1 class="dynamic-store-name">CloudGo POS</h1>
+            <p style="display:flex; align-items:center; gap:6px;">
+            <span id="netStatusDot" style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#10b981; box-shadow:0 0 6px #10b981; flex-shrink:0;"></span>
+            <span>CloudGo POS • <span id="netStatusText">Online</span></span>
+          </p>
+
+        </div>
+        <div class="total-box">
+          <span>GRAND TOTAL</span>
+          <strong id="grandTotalDisplay">₱0.00</strong>
+        </div>
+      </div>
+
+      <div class="header-btns">
+        <button type="button" class="btn-lock-top" onclick="posApp.auth.lock()">🔒 Lock</button>
+        <button type="button" id="btnPumpHeader" class="btn-lock-top" style="display:none; background:#fef3c7; color:#92400e; border:1px solid #f59e0b;" onclick="posApp.fuelMgr.openPumpModal()">⛽ Pump</button>
+        <button type="button" class="btn-return-top" onclick="posApp.returnMgr.open()">↩️ Return / Void</button>
+        <button type="button" id="btnUtangHeader" class="btn-utang-top" style="display:none;" onclick="posApp.utangPayMgr.open()">📒 Utang</button>
+        <button type="button" class="btn-owner-top" onclick="posApp.ownerMgr.promptPin()">📊 Owner</button>
+      </div>
+
+    </div>
+
+    <div class="body">
+      <!-- Transaction Info -->
+      <div class="grid-3">
+        <div>
+          <label for="salesDate">Petsa ng Benta</label>
+          <input type="date" id="salesDate" required>
+        </div>
+        <div>
+          <label for="paymentType">Payment Method</label>
+          <select id="paymentType" onchange="posApp.onPaymentChange()">
+            <option value="Cash">Cash</option>
+            <option value="GCash">GCash</option>
+            <option value="Bank Transfer">Bank Transfer</option>
+            <option value="Utang">Utang (Credit)</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div>
+          <label id="remarksLabel" for="remarks">Remarks / Customer (Optional)</label>
+          <input type="text" id="remarks" placeholder="e.g. John Doe / OR #123" oninput="posApp.updateSubmitState()">
+        </div>
+      </div>
+
+      <!-- FUEL STATION MODE UI (Auto-shown when Business Type = Fuel) -->
+      <div id="fuelStationBox" style="display:none;">
+        <div class="sec-head">
+          <strong style="font-size:14px; color:#0f172a;">⛽ Select Fuel Grade</strong>
+        </div>
+
+        <div class="item-row">
+          <div id="fuelGradeGrid" class="fuel-grade-grid"></div>
+
+          <label style="margin-bottom:6px; display:block;">⚡ Quick Peso Presets</label>
+          <div class="fuel-preset-grid">
+            <button type="button" class="fuel-preset-btn" onclick="posApp.fuelMgr.setPresetPeso(50)">₱50</button>
+            <button type="button" class="fuel-preset-btn" onclick="posApp.fuelMgr.setPresetPeso(100)">₱100</button>
+            <button type="button" class="fuel-preset-btn" onclick="posApp.fuelMgr.setPresetPeso(200)">₱200</button>
+            <button type="button" class="fuel-preset-btn" onclick="posApp.fuelMgr.setPresetPeso(500)">₱500</button>
+            <button type="button" class="fuel-preset-btn" onclick="posApp.fuelMgr.setPresetPeso(1000)">₱1,000</button>
+          </div>
+
+          <div class="grid-2" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+            <div>
+              <label for="fuelPesoInput">Amount in Peso (₱)</label>
+              <input type="number" id="fuelPesoInput" step="any" min="0" placeholder="e.g. 100" oninput="posApp.fuelMgr.onPesoInput()">
+            </div>
+            <div>
+              <label for="fuelLiterInput">Volume (Liters)</label>
+              <input type="number" id="fuelLiterInput" step="any" min="0" placeholder="e.g. 1.538" oninput="posApp.fuelMgr.onLiterInput()">
+            </div>
+          </div>
+
+          <div id="fuelAddonsWrap" style="display:none; margin-bottom:10px;">
+            <label style="margin-bottom:5px; display:block;">🛢️ Quick Add-ons (2T / Engine Oil)</label>
+            <div id="fuelAddonChips" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+          </div>
+
+          <div class="item-foot">
+            <span>Fuel Subtotal: <strong id="fuelEntrySubtotal" style="color:#059669;">₱0.00</strong></span>
+            <button type="button" id="fuelAddCartBtn" class="btn-add-inline" disabled onclick="posApp.fuelMgr.addFuelToCart()">+ Add Fuel</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- RETAIL / HARDWARE MODE UI (Default) -->
+      <div id="retailEntryBox">
+        <div class="sec-head">
+          <strong style="font-size:14px; color:#0f172a;">🛒 Add Item to Cart</strong>
+        </div>
+
+        <div class="item-row">
+          <div class="item-grid">
+            <div class="search-wrap">
+              <label for="entryName">Search Item Name</label>
+              <input type="text" id="entryName" autocomplete="off" placeholder="Type item name or category..."
+                oninput="posApp.onEntryInput(false)"
+                onfocus="posApp.showSearchDropdown()"
+                onblur="posApp.onEntryBlur()">
+              <div id="searchDropdown" class="search-dropdown"></div>
+              <div id="entryInvalidHint" class="invalid-hint">⚠️ Please select a valid item from the list.</div>
+            </div>
+            <div>
+              <label for="entryQty">Qty</label>
+              <input type="number" id="entryQty" value="1" min="0.01" step="any" oninput="posApp.updateEntryPreview()">
+            </div>
+            <div>
+              <label for="entryUnit">Unit</label>
+              <input type="text" id="entryUnit" value="pcs">
+            </div>
+            <div>
+              <label for="entryPrice">Price (₱)</label>
+              <input type="number" id="entryPrice" value="0" min="0" step="any" oninput="posApp.updateEntryPreview()">
+            </div>
+          </div>
+
+          <div class="item-foot">
+            <span>Item Subtotal: <strong id="entrySubtotal" style="color:#059669;">₱0.00</strong></span>
+            <button type="button" id="addToCartBtn" class="btn-add-inline" onclick="posApp.addToCart()" disabled>+ Add to Cart</button>
+          </div>
+        </div>
+      </div>
+
+
+      <!-- Cart List -->
+      <div class="cart-box">
+        <div class="cart-head">
+          <span>Current Cart Items</span>
+          <span><span id="cartCount">0</span> item(s)</span>
+        </div>
+        <div id="cartContainer">
+          <div class="cart-empty">Cart is empty. Search and add an item above.</div>
+        </div>
+      </div>
+      
+      <!-- Offline Pending Sync Strip -->
+      <div id="offlineSyncBtn" style="display:none; background:#fef3c7; color:#92400e; border:1px solid #f59e0b; border-radius:8px; padding:8px 12px; margin-bottom:10px; font-size:12px; font-weight:bold; text-align:center; cursor:pointer;" onclick="posApp.offlineSync.openModal()">
+        🟡 1 offline receipt waiting to sync — Tap to view
+      </div>
+      
+      <div id="sukliCalcBox" class="sukli-box" style="display:none;">
+      <div class="sukli-row">
+        <label for="cashTenderedInput" style="margin:0; font-size:13px; color:#0f172a;">💵 Cash Tendered (₱)</label>
+        <input type="number" id="cashTenderedInput" class="sukli-input" step="any" min="0" placeholder="0.00" oninput="posApp.onCashTenderedInput()">
+      </div>
+      <div class="sukli-pills">
+        <button type="button" class="sukli-pill exact" onclick="posApp.setExactCash()">Exact</button>
+        <button type="button" class="sukli-pill" onclick="posApp.addCashDenom(100)">+₱100</button>
+        <button type="button" class="sukli-pill" onclick="posApp.addCashDenom(500)">+₱500</button>
+        <button type="button" class="sukli-pill" onclick="posApp.addCashDenom(1000)">+₱1,000</button>
+      </div>
+      <div class="sukli-display">
+        <span style="font-size:12px; font-weight:bold; color:#475569;">SUKLI (CHANGE):</span>
+        <span id="sukliAmountDisplay" class="sukli-val">₱0.00</span>
+      </div>
+    </div>
+
+      
+      <!-- Bottom Action Buttons -->
+      <div class="action-btns">
+        <button type="button" class="btn-reset" onclick="posApp.resetForm(true)">Clear</button>
+        <button type="button" id="receiptBtn" class="btn-receipt" onclick="posApp.receipt.openLast()" disabled>🧾 Receipt 🔒</button>
+        <button type="button" id="submitBtn" class="btn-save" onclick="posApp.submit()" disabled>✓ Checkout</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. Cashier PIN Lock Overlay -->
+  <div id="pinOverlay" class="modal-overlay" style="display:flex;">
+    <div class="pin-box">
+      <h3 style="margin:0; color:#0f172a;">🔒 <span class="dynamic-store-name">CloudGo POS</span></h3>
+      <p style="font-size:12px; color:#64748b; margin:6px 0 0;">Enter Store Cashier PIN to unlock</p>
+      <input type="password" id="pinInput" class="pin-input" maxlength="4" inputmode="numeric" placeholder="••••"
+        oninput="if(this.value.trim().length===4){ this.blur(); posApp.auth.unlock(); }"
+        onkeydown="if(event.key==='Enter') posApp.auth.unlock()">
+      <div id="pinError" style="color:#dc2626; font-size:12px; font-weight:bold; margin-bottom:10px; display:none;"></div>
+      <button type="button" id="unlockBtn" class="btn-save" style="width:100%;" onclick="posApp.auth.unlock()">Unlock POS</button>
+    </div>
+  </div>
+
+  <!-- 2. 58mm Thermal E-Receipt Modal -->
+  <div id="receiptModal" class="modal-overlay">
+    <div class="receipt-paper">
+      <h2 class="dynamic-store-name">CloudGo POS</h2>
+      <p>Official Sales Acknowledgement</p>
+      <div class="receipt-line"></div>
+      <div id="recMeta" style="font-size:11px; line-height:1.4;"></div>
+      <div class="receipt-line"></div>
+      <table class="receipt-table" id="recItems"></table>
+      <div class="receipt-line"></div>
+      <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:14px;">
+        <span>TOTAL:</span>
+        <span id="recTotal">₱0.00</span>
+      </div>
+      <div id="recCashChangeBox" style="display:none; font-size:12px; margin-top:4px; line-height:1.4;"></div>
+      <div class="receipt-line"></div>
+      <p style="font-size:10px;">Thank you for your purchase!</p>
+      <div class="receipt-actions">
+        <button type="button" class="btn-print" onclick="posApp.receipt.printViaBridge()">🖨️ Print</button>
+        <button type="button" class="btn-close" onclick="posApp.receipt.close()">Close</button>
+      </div>
+    </div>
+  </div>
+      <!-- 3. Return / Void Search Modal -->
+  <div id="returnModal" class="modal-overlay">
+    <div class="return-box">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0; font-size:16px; color:#0f172a;">↩️ Return / Void Transaction</h3>
+        <button type="button" class="cart-del" onclick="posApp.returnMgr.close()">✕</button>
+      </div>
+      <div style="display:flex; gap:6px; margin-top:10px;">
+        <input type="text" id="returnSearchInput" placeholder="Search OR No., Customer, or Item..."
+          onkeydown="if(event.key==='Enter') posApp.returnMgr.search()">
+        <button type="button" id="returnSearchBtn" class="btn-add" onclick="posApp.returnMgr.search()">Search</button>
+      </div>
+      <div id="returnResults" class="return-list"></div>
+      <div id="returnFooter" class="return-footer" style="display:none;">
+        <label style="display:flex; align-items:center; gap:6px; margin:0; font-size:12px; cursor:pointer;">
+          <input type="checkbox" id="selectAllRet" class="ret-chk" style="margin:0;" onchange="posApp.returnMgr.toggleAll(this.checked)"> Select All
+        </label>
+        <button type="button" id="voidSelectedBtn" class="btn-void-item" onclick="posApp.returnMgr.voidSelected()" disabled>Void Selected (0)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Owner Void PIN Confirmation Modal -->
+  <div id="voidPinModal" class="modal-overlay" style="z-index:1005;">
+    <div class="pin-box">
+      <h3 style="margin:0; color:#dc2626;">⚠️ Authorize Void</h3>
+      <p id="voidItemLabel" style="font-size:12px; color:#475569; margin:6px 0 0;">Enter Owner Void PIN</p>
+      <input type="password" id="voidPinInput" class="pin-input" maxlength="4" inputmode="numeric" placeholder="••••"
+        oninput="if(this.value.trim().length===4){ this.blur(); posApp.returnMgr.confirmVoid(); }"
+        onkeydown="if(event.key==='Enter') posApp.returnMgr.confirmVoid()">
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn-close" onclick="posApp.returnMgr.closeVoidModal()">Cancel</button>
+        <button type="button" id="confirmVoidBtn" class="btn-void-item" style="flex:1; padding:10px; font-size:13px;" onclick="posApp.returnMgr.confirmVoid()">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Owner PIN Prompt Modal -->
+  <div id="ownerPinModal" class="modal-overlay" style="z-index:1005;">
+    <div class="pin-box">
+      <h3 style="margin:0; color:#0f172a;">📊 Owner Console</h3>
+      <p style="font-size:12px; color:#64748b; margin:6px 0 0;">Enter Owner PIN to access dashboard</p>
+      <input type="password" id="ownerPinInput" class="pin-input" maxlength="4" inputmode="numeric" placeholder="••••"
+        oninput="if(this.value.trim().length===4){ this.blur(); posApp.ownerMgr.verifyAndLoad(); }"
+        onkeydown="if(event.key==='Enter') posApp.ownerMgr.verifyAndLoad()">
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn-close" onclick="posApp.ownerMgr.closePin()">Cancel</button>
+        <button type="button" id="ownerUnlockBtn" class="btn-save" style="flex:1; padding:10px; font-size:13px;" onclick="posApp.ownerMgr.verifyAndLoad()">Unlock</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Full Owner Executive Dashboard Web GUI -->
+  <div id="ownerOverlay" class="owner-overlay">
+    <div class="owner-shell">
+      <div id="ownerSbBackdrop" class="sb-backdrop" onclick="posApp.ownerMgr.toggleSidebar(false)"></div>
+
+      <aside id="ownerSidebar" class="owner-sidebar">
+        <nav class="sb-nav">
+          <button type="button" class="o-tab active" onclick="posApp.ownerMgr.switchTab('overview', this)">
+            <span class="o-tab-left"><span>🏠</span> Dashboard</span>
+          </button>
+
+          <button type="button" class="o-tab" onclick="posApp.ownerMgr.switchTab('expenses', this)">
+            <span class="o-tab-left"><span>💸</span> Expenses</span>
+          </button>
+
+          <button type="button" class="o-tab" onclick="posApp.ownerMgr.switchTab('utang', this)">
+            <span class="o-tab-left"><span>📒</span> Utang Tracker</span>
+            <span id="utangBadge" class="sb-badge">0</span>
+          </button>
+
+          <button type="button" class="o-tab" onclick="posApp.ownerMgr.switchTab('products', this)">
+            <span class="o-tab-left"><span>📦</span> Products</span>
+            <span id="ownerProdLowBadge" style="display:none; background:#ef4444; color:#fff; font-size:10px; padding:1px 6px; border-radius:99px; font-weight:bold;">0</span>
+          </button>
+        </nav>
+
+        <div class="sb-footer">
+          <button type="button" class="o-tab sb-guide-btn" onclick="posApp.ownerMgr.switchTab('guide', this)">
+            <span class="o-tab-left"><span>📖</span> User Guide</span>
+          </button>
+        </div>
+      </aside>
+
+      <div class="owner-main">
+        <div class="owner-head">
+          <div class="owner-head-top">
+            <h2 class="dynamic-store-name" style="margin:0; font-size:17px; color:#fbbf24; line-height:1.2;">CloudGo POS</h2>
+            <span style="font-size:11px; color:#94a3b8;">Owner Console</span>
+          </div>
+          <div class="owner-head-bar">
+            <button type="button" class="btn-menu-toggle" onclick="posApp.ownerMgr.toggleSidebar()">☰</button>
+            <span id="ownerActiveTitle" class="owner-active-title">🏠 Dashboard Overview</span>
+            <div class="owner-head-actions">
+              <button type="button" class="btn-lock-top" onclick="posApp.ownerMgr.refresh()">🔄 Refresh</button>
+              <button type="button" class="btn-return-top" onclick="posApp.ownerMgr.close()">✕ POS</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="owner-content">
+          <div id="ownerTabOverview"></div>
+          <div id="ownerTabExpenses" style="display:none;"></div>
+          <div id="ownerTabUtang" style="display:none;"></div>
+          <div id="ownerTabProducts" style="display:none;"></div>
+          <div id="ownerTabGuide" style="display:none; height:calc(100vh - 110px);">
+            <iframe id="userGuideFrame" style="width:100%; height:100%; border:1px solid #cbd5e1; border-radius:8px; background:#fff;" allow="autoplay"></iframe>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- 7. Mark Utang Paid Confirmation Modal -->
+  <div id="markPaidModal" class="modal-overlay" style="z-index:1015;">
+    <div class="pin-box">
+      <h3 style="margin:0; color:#059669;">✓ Confirm Payment</h3>
+      <p id="markPaidLabel" style="font-size:13px; color:#334155; margin:10px 0 16px;">Mark this utang as PAID?</p>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn-close" onclick="posApp.ownerMgr.closeMarkPaidModal()">Cancel</button>
+        <button type="button" id="confirmMarkPaidBtn" class="btn-save" style="flex:1; padding:10px; font-size:13px;" onclick="posApp.ownerMgr.confirmMarkPaid()">Yes, Mark Paid</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. 58mm Utang Clearance Receipt Modal -->
+  <div id="utangSummaryModal" class="modal-overlay" style="z-index:1020;">
+    <div class="receipt-paper">
+      <h2 class="dynamic-store-name">CloudGo POS</h2>
+      <p>Utang Clearance Receipt</p>
+      <div class="receipt-line"></div>
+      <div id="utangSumMeta" style="font-size:11px; line-height:1.4;"></div>
+      <div class="receipt-line"></div>
+      <div id="utangSumItems" style="font-size:11px; max-height:220px; overflow-y:auto;"></div>
+      <div class="receipt-line"></div>
+      <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:14px;">
+        <span>TOTAL CLEARED:</span>
+        <span id="utangSumTotal">₱0.00</span>
+        <div id="utangSumCashChangeBox" style="display:none; font-size:12px; margin-top:4px; line-height:1.4;"></div>
+
+      </div>
+      <div class="receipt-line"></div>
+      <p style="font-size:10px;">Account Settled in Full. Thank you!</p>
+      <div class="receipt-actions">
+        <button type="button" class="btn-print" onclick="posApp.ownerMgr.printClearance()">🖨️ Print</button>
+        <button type="button" class="btn-close" onclick="document.getElementById('utangSummaryModal').style.display='none'">Close</button>
+      </div>
+    </div>
+  </div>
+
+    <!-- 9. Offline Sync Queue Viewer Modal -->
+  <div id="offlineQueueModal" class="modal-overlay" style="z-index:1025;">
+    <div class="return-box">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0; font-size:16px; color:#92400e;">🟡 Pending Offline Sales</h3>
+        <button type="button" class="cart-del" onclick="posApp.offlineSync.closeModal()">✕</button>
+      </div>
+      <p style="font-size:11px; color:#64748b; margin:4px 0 10px;">Saved safely on this device. Will auto-sync once internet returns.</p>
+      <div id="offlineQueueList" class="return-list" style="max-height:280px;"></div>
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <button type="button" class="btn-close" onclick="posApp.offlineSync.closeModal()">Close</button>
+        <button type="button" class="btn-save" style="flex:1; padding:10px; font-size:13px;" onclick="posApp.offlineSync.syncAll(false)">🔄 Sync Now</button>
+      </div>
+    </div>
+  </div>
+
+    <!-- 10. Fuel Shift Pump Meter Reading Modal (V3: Read-Only Default + Store Lock + Handover) -->
+  <div id="pumpMeterModal" class="modal-overlay" style="z-index:1030;">
+    <div class="return-box" style="max-width:500px; max-height:92vh; overflow-y:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <h3 style="margin:0; font-size:16px; color:#0f172a;">⛽ Fuel Tank &amp; Shift Handover</h3>
+        <button type="button" class="cart-del" onclick="posApp.fuelMgr.closePumpModal()">✕</button>
+      </div>
+
+      <!-- LOCK STATUS & UNLOCK CONTROLS -->
+      <div id="pumpLockBanner" style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div id="pumpLockStatusText" style="font-size:12px; color:#334155; font-weight:600;">🔒 View Only Mode</div>
+        <div style="display:flex; gap:6px; flex-shrink:0;">
+          <button type="button" id="btnUnlockPump" class="btn-add-inline" style="padding:5px 10px; font-size:11px;" onclick="posApp.fuelMgr.requestEditLock(false)">✏️ Unlock to Edit</button>
+          <button type="button" id="btnForceUnlockPump" style="display:none; background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; border-radius:6px; padding:5px 8px; font-size:11px; font-weight:bold; cursor:pointer;" onclick="posApp.fuelMgr.requestEditLock(true)">⚡ Force Unlock</button>
+          <button type="button" id="btnLockPumpDone" style="display:none; background:#e2e8f0; color:#334155; border:none; border-radius:6px; padding:5px 9px; font-size:11px; font-weight:bold; cursor:pointer;" onclick="posApp.fuelMgr.releaseEditLock()">🔒 Done Editing</button>
+        </div>
+      </div>
+
+      <!-- A. READ-ONLY MINI TANK DASHBOARD -->
+      <div style="background:#0f172a; color:#fff; border-radius:10px; padding:10px 12px; margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <span style="font-size:11px; font-weight:bold; color:#fbbf24; text-transform:uppercase;">🛢️ Mini Tank Dashboard</span>
+          <span style="font-size:10px; color:#94a3b8;">Manage stock in Owner &gt; Products</span>
+        </div>
+        <div id="tankMiniTable" style="font-size:12px;"></div>
+      </div>
+
+      <!-- B. UNLOCKED EDIT PANEL (Hidden by default until Unlocked) -->
+      <div id="pumpEditSection" style="display:none; background:#f8fafc; border:1.5px solid #38bdf8; border-radius:10px; padding:10px; margin-bottom:12px;">
+        <div style="font-size:12px; font-weight:bold; color:#0369a1; margin-bottom:8px;">✏️ Encode Shift Meter Readings</div>
+
+        <!-- Tap Buttons: Shift -->
+        <label style="font-size:11px; color:#475569; display:block; margin-bottom:4px;">1. Select Shift:</label>
+        <div id="shiftTapGroup" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin-bottom:8px;">
+          <button type="button" class="fuel-preset-btn shift-tap active" data-val="AM" onclick="posApp.fuelMgr.selectShiftTap('AM')">🌅 AM</button>
+          <button type="button" class="fuel-preset-btn shift-tap" data-val="PM" onclick="posApp.fuelMgr.selectShiftTap('PM')">☀️ PM</button>
+          <button type="button" class="fuel-preset-btn shift-tap" data-val="Closing" onclick="posApp.fuelMgr.selectShiftTap('Closing')">🌙 Closing</button>
+        </div>
+
+        <!-- Tap Buttons: Pump # -->
+        <label style="font-size:11px; color:#475569; display:block; margin-bottom:4px;">2. Select Pump:</label>
+        <div id="pumpTapGroup" style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-bottom:8px;">
+          <button type="button" class="fuel-preset-btn pump-tap active" data-val="Pump 1" onclick="posApp.fuelMgr.selectPumpTap('Pump 1')">Pump 1</button>
+          <button type="button" class="fuel-preset-btn pump-tap" data-val="Pump 2" onclick="posApp.fuelMgr.selectPumpTap('Pump 2')">Pump 2</button>
+          <button type="button" class="fuel-preset-btn pump-tap" data-val="Pump 3" onclick="posApp.fuelMgr.selectPumpTap('Pump 3')">Pump 3</button>
+          <button type="button" class="fuel-preset-btn pump-tap" data-val="Pump 4" onclick="posApp.fuelMgr.selectPumpTap('Pump 4')">Pump 4</button>
+        </div>
+
+        <!-- Required Attendant Name -->
+        <div style="margin-bottom:8px;">
+          <label for="pumpAttendantInput" style="font-size:11px; color:#475569;">3. Attendant Name *</label>
+          <input type="text" id="pumpAttendantInput" placeholder="Enter attendant name (Required)" style="font-size:13px; padding:7px; background:#fff;" oninput="posApp.fuelMgr.validateBatchTable()">
+        </div>
+
+        <!-- All-in-One Variant Meter Table -->
+        <label style="font-size:11px; color:#475569; display:block; margin-bottom:4px;">4. Enter Closing Meters:</label>
+        <div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; overflow:hidden; margin-bottom:8px;">
+          <div style="display:grid; grid-template-columns:1.1fr 1fr 1fr 0.8fr; background:#e2e8f0; padding:6px 8px; font-size:10px; font-weight:bold; color:#334155;">
+            <span>VARIANT</span>
+            <span>OPENING</span>
+            <span>CLOSING</span>
+            <span style="text-align:right;">OUT (L)</span>
+          </div>
+          <div id="pumpVariantTableBody"></div>
+        </div>
+
+        <button type="button" id="btnSaveBatchShift" class="btn-save" style="width:100%; padding:10px; font-size:13px;" disabled onclick="posApp.fuelMgr.submitBatchShift()">+ Add Shift Readings</button>
+      </div>
+
+      <!-- C. BIGGER & CLEARER SHIFT ENTRIES LIST -->
+      <div style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase; margin-bottom:6px;">📋 Today's Recorded Shift Entries</div>
+      <div id="pumpDraftCartList" style="margin-bottom:12px;"></div>
+
+      <!-- D. ATTENDANT & PUMP HANDOVER SUMMARY -->
+      <div style="font-size:11px; font-weight:bold; color:#475569; text-transform:uppercase; margin-bottom:6px;">🤝 Attendant Handover Summary</div>
+      <div id="pumpGroupedSummary" style="margin-bottom:10px;"></div>
+
+      <!-- E. DAILY CONSOLIDATED CLOSING (Visible only when Unlocked) -->
+      <div id="pumpDailyClosingSection" style="display:none;">
+        <div id="pumpDailyClosingBox" style="display:none; background:#ecfdf5; border:1px solid #10b981; border-radius:8px; padding:10px; margin-bottom:10px;">
+          <div style="font-size:11px; font-weight:bold; color:#065f46; margin-bottom:4px;">⚡ DAILY CONSOLIDATED CASH TO POST:</div>
+          <div id="pumpDailyClosingDetails" style="font-size:12px; color:#047857;"></div>
+          <div style="font-size:10px; color:#059669; margin-top:4px;">*Auto-saves at 12:00 AM midnight, or tap below on the last shift.</div>
+        </div>
+        <button type="button" id="btnCloseFuelDay" class="btn-save" style="width:100%; padding:11px; font-size:13px;" disabled onclick="posApp.fuelMgr.closeFuelDayNow()">⚡ Close Day &amp; Post Consolidated Sales</button>
+      </div>
+    </div>
+  </div>
+  <div id="cashierUtangModal" class="modal-overlay" style="z-index:1035;"></div>
+
+
+    <!-- 11. Custom Branded CloudGo Dialog Modal -->
+  <div id="customAppDialog" class="modal-overlay" style="z-index:2050;">
+    <div class="return-box" style="max-width:360px; padding:18px; border-radius:14px; box-shadow:0 12px 30px rgba(15,23,42,0.35);">
+      <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+        <span id="dlgIcon" style="font-size:20px;">⛽</span>
+        <h3 id="dlgTitle" style="margin:0; font-size:16px; color:#0f172a;">CloudGo POS</h3>
+      </div>
+      <p id="dlgMessage" style="font-size:13px; color:#475569; margin:0 0 12px; line-height:1.4;"></p>
+      <div id="dlgInputWrap" style="display:none; margin-bottom:14px;">
+        <input type="text" id="dlgInput" style="width:100%; font-size:14px; padding:9px 10px; border:1.5px solid #cbd5e1; border-radius:8px;">
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" id="dlgCancelBtn" class="btn-close" style="flex:1; padding:10px; font-size:13px;">Cancel</button>
+        <button type="button" id="dlgOkBtn" class="btn-save" style="flex:1.3; padding:10px; font-size:13px;">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+
+    <!-- 12. Floating Tank Refill & Retail Restock Modal -->
+  <div id="ownerStockFloatModal" class="modal-overlay" style="z-index:2060;">
+    <div class="return-box" style="max-width:400px; padding:16px; border-radius:14px; box-shadow:0 12px 30px rgba(15,23,42,0.35);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h3 id="floatStockModalTitle" style="margin:0; font-size:15px; color:#0f172a;">📦 Update Stock</h3>
+        <button type="button" class="cart-del" onclick="posApp.ownerMgr.closeStockFloatModal()">✕</button>
+      </div>
+      <div id="floatStockModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Modular Frontend Scripts -->
+  <script src="js_core.js"></script>
+  <script src="js_owner.js"></script>
+  <script src="js_fuel.js"></script>
+  <script src="js_pos.js"></script>
+
+  <!-- Instant App Shell Service Worker -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>
+
+  </div>
