@@ -2298,7 +2298,11 @@ var OwnerRemittanceWidget = {
   load: async function(card) {
     card.innerText = 'Loading Cash Float & Remittance...';
     try {
-      var res = await callApi('getCashFloatSummary', { clientId: posApp.clientId });
+       var res = await callApi('getCashFloatSummary', {
+        clientId: posApp.clientId,
+        pin: this.getOwnerPin() || (posApp.auth && posApp.auth.activePin) || ''
+      });
+
       this.summary = res;
       this.render(card);
       if (typeof posApp !== 'undefined' && posApp.syncLiveCashFromServer) {
