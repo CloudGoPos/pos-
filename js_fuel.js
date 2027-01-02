@@ -568,6 +568,10 @@ async requestEditLock(forceUnlock = false) {
         attendant,
         entries
       });
+
+     if (typeof posApp !== 'undefined' && posApp.refreshLiveCash) {
+       posApp.refreshLiveCash();
+      }
       this.app.showStatus(msg, "#d1fae5", "#065f46");
       await this.refreshPumpModalData();
     } catch (err) {
@@ -861,4 +865,3 @@ async closeFuelDayNow() {
       note.innerText = 'Tap preset amount or type below for custom amount / liters:';
       grid.parentNode.insertBefore(note, grid.nextSibling);
     }
-
