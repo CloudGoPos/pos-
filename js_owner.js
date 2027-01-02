@@ -537,9 +537,11 @@ class OwnerDashboardManager {
   payBox.className = 'kpi-card';
   payBox.style.textAlign = 'left';
   this.addPayRow(payBox, 'Cash Sales', formatPeso(d.todayCash || 0));
+  this.addPayRow(payBox, 'Bayad Utang (Cash)', formatPeso(d.todayUtangPaid || 0), '#059669');
   this.addPayRow(payBox, 'GCash / Bank', formatPeso(d.todayDigital || 0));
   this.addPayRow(payBox, 'Utang (Credit)', formatPeso(d.todayUtang || 0), '#dc2626');
   el.appendChild(payBox);
+
 
   if (typeof OwnerRemittanceWidget !== 'undefined') OwnerRemittanceWidget.mount();
 }
@@ -2298,7 +2300,11 @@ var OwnerRemittanceWidget = {
   load: async function(card) {
     card.innerText = 'Loading Cash Float & Remittance...';
     try {
-      var res = await callApi('getCashFloatSummary', { clientId: posApp.clientId });
+       var res = await callApi('getCashFloatSummary', {
+        clientId: posApp.clientId,
+        pin: this.getOwnerPin() || (posApp.auth && posApp.auth.activePin) || ''
+      });
+
       this.summary = res;
       this.render(card);
       if (typeof posApp !== 'undefined' && posApp.syncLiveCashFromServer) {
@@ -2458,5 +2464,3 @@ var OwnerRemittanceWidget = {
 
 
 };
-
-
