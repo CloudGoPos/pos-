@@ -448,6 +448,8 @@ class PosApp {
       var drawerVal = meta.currentDrawerCash !== undefined ? meta.currentDrawerCash : meta.todayCashTotal;
       this.syncLiveCashFromServer(Number(drawerVal || 0));
     }
+
+    this.refreshLiveCash();
   }
 
 
@@ -969,6 +971,20 @@ syncLiveCashFromServer(serverCash) {
   this.updateCashBadges();
 }
 
+    async refreshLiveCash() {
+    if (!this.clientId || !this.auth || !this.auth.activePin || !navigator.onLine) return;
+    try {
+      var res = await callApi('getCashFloatSummary', {
+        clientId: this.clientId,
+        pin: this.auth.activePin
+      });
+      if (res && res.currentDrawerCash !== undefined) {
+        this.syncLiveCashFromServer(Number(res.currentDrawerCash || 0));
+      }
+    } catch (e) {}
+  }
+
+
 
 }
 
@@ -1027,3 +1043,16 @@ window.addEventListener('DOMContentLoaded', function() {
   });
   obs.observe(uModal, { attributes: true, attributeFilter: ['style'] });
 });
+
+
+document.addEventListener('visibilitychange', function() {
+  if (!document.hidden && typeof posApp !== 'undefined' && posApp.refreshLiveCash) {
+    posApp.refreshLiveCash();
+  }
+});
+
+setInterval(function() {
+  if (!document.hidden && typeof posApp !== 'undefined' && posApp.refreshLiveCash) {
+    posApp.refreshLiveCash();
+  }
+}, 60000);
