@@ -1,5 +1,5 @@
 //const GAS_API_URL = "https://script.google.com/macros/s/AKfycbyZa7hALLcr7fBCna04uJvRMSVH2h2eG7dWLYL0XXDYz7h-mHlWIcx3yK11FWADLH0/exec";
-const GAS_API_URL = "https://script.google.com/macros/s/AKfycbyKP2AtdvHQIWYvktIgEAdhq4Bz-HSCciOwlHZvzFPqnub-BWeXL15TwLBFiIqRHajW/exec";
+const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxwuaGp9hlMT8381DEQBSs4BIsclhkJAxP0y63L-6fwewgChn1Jo07KYZDq77IjoguV/exec";
 async function callApi(action, payload = {}) {
   const res = await fetch(GAS_API_URL, {
     method: "POST",
