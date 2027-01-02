@@ -559,6 +559,10 @@ async requestEditLock(forceUnlock = false) {
 
     try {
       const msg = await callApi('savePumpBatchDrafts', {
+         if (typeof posApp !== 'undefined' && posApp.refreshLiveCash) {
+        posApp.refreshLiveCash();
+        }
+
         clientId: this.app.clientId,
         pin: this.app.auth.activePin,
         sessionId: this.sessionId,
