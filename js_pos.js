@@ -298,6 +298,7 @@ class PosApp {
     this.masterMap = {};
     this.catalogList = [];
     this.cart = [];
+    this.discount = null;
     this.statusTimer = null;
 
     this.elSubmitBtn = document.getElementById('submitBtn');
@@ -470,6 +471,7 @@ class PosApp {
     this.onPaymentChange();
     this.elRemarks.value = '';
     this.cart = [];
+    this.discount = null;
     this.resetEntryBox();
     this.renderCart();
     this.updateSukliDisplay();
@@ -480,12 +482,27 @@ class PosApp {
     this.updateSukliDisplay();
   }
 
-  getCartTotal() {
+  getSubtotal() {
     const raw = this.cart.reduce(function(acc, item) {
       return acc + (item.qty * item.price);
     }, 0);
     return Math.round(raw * 100) / 100;
   }
+
+  getCartTotal() {
+    const sub = this.getSubtotal();
+    if (!this.discount || sub <= 0) {
+      this.discount = null;
+      return sub;
+    }
+    var discAmt = this.discount.type === 'percent'
+      ? Math.round((sub * (this.discount.value / 100)) * 100) / 100
+      : Number(this.discount.value || 0);
+    discAmt = Math.min(sub, Math.max(0, discAmt));
+    this.discount.amount = discAmt;
+    return Math.max(0, Math.round((sub - discAmt) * 100) / 100);
+  }
+
 
   setExactCash() {
     const inp = document.getElementById('cashTenderedInput');
