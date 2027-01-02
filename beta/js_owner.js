@@ -537,9 +537,11 @@ class OwnerDashboardManager {
   payBox.className = 'kpi-card';
   payBox.style.textAlign = 'left';
   this.addPayRow(payBox, 'Cash Sales', formatPeso(d.todayCash || 0));
+  this.addPayRow(payBox, 'Bayad Utang (Cash)', formatPeso(d.todayUtangPaid || 0), '#059669');
   this.addPayRow(payBox, 'GCash / Bank', formatPeso(d.todayDigital || 0));
   this.addPayRow(payBox, 'Utang (Credit)', formatPeso(d.todayUtang || 0), '#dc2626');
   el.appendChild(payBox);
+
 
   if (typeof OwnerRemittanceWidget !== 'undefined') OwnerRemittanceWidget.mount();
 }
